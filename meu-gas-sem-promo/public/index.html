@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Meu Gás — Serrana</title>
+<title>Meu Gás</title>
 <meta name="theme-color" content="#0b1f3a">
-<meta name="description" content="Peça seu gás de cozinha em Serrana e acompanhe a entrega em tempo real.">
+<meta name="description" content="Peça seu gás de cozinha e acompanhe a entrega em tempo real.">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
-<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script src="/cfg.js"></script>
 <style>
 :root{--navy:#0b1f3a;--navy2:#13335c;--orange:#ff7a00;--gold:#ffc83d;--ink:#0f172a;--mut:#5b6b82;--ok:#12a150;--line:#e3e8ef}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -67,7 +68,7 @@ button{font:inherit;cursor:pointer}
 <div class="wrap">
   <header>
     <img src="/logo.png" alt="Meu Gás" width="64" height="64">
-    <div><b>Meu Gás</b><small>Entrega de gás · Serrana-SP</small></div>
+    <div><b id="nomeEmpresa">Meu Gás</b><small id="subEmpresa">Entrega de gás</small></div>
   </header>
 
   <!-- CADASTRO -->
@@ -79,7 +80,7 @@ button{font:inherit;cursor:pointer}
         <label for="nome">Seu nome</label>
         <input id="nome" name="name" autocomplete="name" maxlength="60" required>
         <label for="tel">WhatsApp (com DDD)</label>
-        <input id="tel" name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(16) 9 0000-0000" required>
+        <input id="tel" name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(DDD) 9 0000-0000" required>
         <label for="end">Rua e número</label>
         <input id="end" name="address" autocomplete="street-address" maxlength="120">
         <label for="bairro">Bairro</label>
@@ -99,7 +100,7 @@ button{font:inherit;cursor:pointer}
       <h1>Entrar</h1>
       <p class="sub">Digite o WhatsApp que você cadastrou.</p>
       <label for="telEntrar">WhatsApp (com DDD)</label>
-      <input id="telEntrar" type="tel" inputmode="tel" autocomplete="tel" placeholder="(16) 9 0000-0000">
+      <input id="telEntrar" type="tel" inputmode="tel" autocomplete="tel" placeholder="(DDD) 9 0000-0000">
       <div class="erro" id="erroEntrar" hidden></div>
       <button class="btn" id="btnEntrar" type="button">Ver meu painel</button>
       <button class="link" id="voltarCad" type="button">Quero me cadastrar</button>
@@ -110,7 +111,9 @@ button{font:inherit;cursor:pointer}
   <section id="telaPainel" hidden>
     <div class="card">
       <p style="margin-bottom:10px">Olá, <b id="pNome"></b>!</p>
-      <a class="btn verde" id="btnPedir" target="_blank" rel="noopener">Pedir meu gás agora</a>
+      <a class="btn" id="btnAcompanhar" hidden>Acompanhar meu gás no mapa</a>
+      <a class="btn verde" id="btnPedir" target="_blank" rel="noopener" href="#">Pedir meu gás agora</a>
+      <div class="erro" id="avisoZap" hidden>O WhatsApp de pedidos ainda não foi configurado. Por favor, tente de novo mais tarde.</div>
       <button class="btn claro" id="btnInstalar" type="button" hidden>Colocar na tela do meu celular</button>
       <p class="mini" id="dicaIos" hidden>No iPhone: toque em <b>Compartilhar</b> (quadradinho com seta) e depois em <b>Adicionar à Tela de Início</b>.</p>
     </div>
@@ -118,12 +121,11 @@ button{font:inherit;cursor:pointer}
     <button class="btn" id="sair" type="button" style="background:#d93025;color:#fff;display:block;width:100%;margin-top:18px;font-size:18px">Sair da minha conta</button>
   </section>
 
-  <p class="info">Entrega de gás em Serrana: R$ 115 entregue.<br>Segunda a sábado, das 7h30 às 20h. Domingo: retirada até meio-dia.</p>
+  <p class="info" id="info" hidden></p>
 </div>
 
 <script>
 (function(){
-  var WHATS = "5516992058917";
   var $ = function(s){ return document.querySelector(s); };
   var estado = { fone: null, dados: null };
 
@@ -146,13 +148,38 @@ button{font:inherit;cursor:pointer}
   }
 
 
+  function atualizaPedir(){
+    var d = estado.dados, b = $("#btnPedir"); if (!d) return;
+    var c = d.cliente, end = [c.endereco, c.bairro].filter(Boolean).join(" - ");
+    var msg = "Olá! Sou " + c.nome + ". Quero pedir 1 gás de 13kg." + (end ? " Endereço: " + end + "." : "");
+    var url = linkWhats(msg);
+    b.href = url || "#"; b.style.opacity = url ? "" : ".6";
+    if (url) $("#avisoZap").hidden = true;
+  }
+  $("#btnPedir").addEventListener("click", function(e){
+    if (!CFG.whatsapp) { e.preventDefault(); $("#avisoZap").hidden = false; }
+  });
+  function mostraEmpresa(){
+    document.title = CFG.empresa || "Meu Gás";
+    $("#nomeEmpresa").textContent = CFG.empresa || "Meu Gás";
+    $("#subEmpresa").textContent = "Entrega de gás" + (CFG.cidade ? " · " + CFG.cidade : "");
+    var linhas = [];
+    if (CFG.preco) linhas.push("Gás de 13 kg: " + CFG.preco + (/entreg/i.test(CFG.preco) ? "" : " entregue") + ".");
+    if (CFG.horario) linhas.push(CFG.horario);
+    var inf = $("#info"); inf.textContent = ""; linhas.forEach(function(t, i){ if (i) inf.appendChild(document.createElement("br")); inf.appendChild(document.createTextNode(t)); });
+    inf.hidden = !linhas.length;
+    atualizaPedir();
+  }
+  mostraEmpresa(); pegaConfig().then(mostraEmpresa);
+
   function painel(d){
     estado.dados = d; estado.fone = d.telefone;
     ls("meugas_fone", d.telefone);
     var nome = d.cliente.nome.split(" ")[0];
     $("#pNome").textContent = nome;
-    var msgPedido = "Olá! Sou " + d.cliente.nome + ". Quero pedir 1 gás de 13kg.";
-    $("#btnPedir").href = "https://wa.me/" + WHATS + "?text=" + encodeURIComponent(msgPedido);
+    var ac = $("#btnAcompanhar");
+    ac.hidden = !d.entregaAtiva; if (d.entregaAtiva) ac.href = "/r/" + d.entregaAtiva;
+    atualizaPedir();
     tela("telaPainel");
   }
 

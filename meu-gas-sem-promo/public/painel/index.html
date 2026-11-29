@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Painel — Meu Gás</title>
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/cfg.js"></script>
+<script src="/mapa.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#eef2f8;color:#0f172a}
+.wrap{max-width:640px;margin:0 auto;padding:14px 14px 50px}
+h1{font-size:22px;margin:6px 0 12px}
+h2{font-size:18px;margin:0 0 10px}
+h3{font-size:16px;margin:0}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.kpi{background:#0b1f3a;color:#fff;border-radius:14px;padding:10px;font-size:13px}
+.kpi b{font-size:24px;display:block;color:#ffc83d}
+label.t{display:block;font-size:13px;font-weight:600;margin:6px 0 3px;color:#33425b}
+input,select,textarea{width:100%;font:inherit;font-size:16px;padding:11px;border:1.5px solid #dbe2ec;border-radius:10px;margin-bottom:8px;background:#fff;color:#0f172a}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 14px;font-weight:700;background:#ff7a00;color:#fff}
+button.sec{background:#e4eaf3;color:#0b1f3a}
+button.verde,a.verde{background:#16a34a;color:#fff}
+button.perigo{background:#d93025;color:#fff}
+button:disabled{opacity:.6}
+.linha{display:flex;gap:8px;flex-wrap:wrap}
+.linha>*{flex:1}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #edf0f5}
+.row:first-of-type{border-top:0}
+.row small{color:#5b6b82;display:block}
+.dica{margin:0 0 8px;color:#5b6b82;font-size:14px;line-height:1.4}
+.erro{background:#fee2e2;color:#991b1b;border-radius:8px;padding:8px 10px;margin:8px 0}
+.ok{background:#dcfce7;color:#14532d;border-radius:8px;padding:8px 10px;margin:8px 0}
+.aviso{background:#fff7e0;border:1px solid #ffc83d;border-radius:10px;padding:10px;margin-bottom:12px;font-size:14px}
+.moto{border:1.5px solid #dbe2ec;border-radius:12px;padding:10px;margin-top:10px}
+.moto .topo{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;background:#eef2f8;color:#33425b;white-space:nowrap}
+.tag.on{background:#dcfce7;color:#14532d}
+.tag.cam{background:#ffedd5;color:#9a3412}
+.ent{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-top:1px dashed #e3e8ef;flex-wrap:wrap}
+.ent .bt{display:flex;gap:6px;flex-wrap:wrap}
+.ent button,.ent select{padding:7px 9px;font-size:13px;margin:0;width:auto}
+#mapaMotos,#mapaEnt,#mapaLoja{height:260px;border-radius:12px;margin:6px 0 10px;background:#dde}
+a.btnl{display:block;text-align:center;padding:12px;border-radius:10px;font-weight:700;text-decoration:none;margin-top:8px}
+.motoEd{display:flex;gap:6px;align-items:center}
+.motoEd input{margin-bottom:6px}
+.motoEd button{flex:none;margin-bottom:6px}
+details summary{cursor:pointer;font-weight:700;font-size:18px}
+[hidden]{display:none!important}
+</style><style id="c"></style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="titulo">Meu Gás — painel</h1>
+  <div class="erro" id="msgErro" hidden></div>
+  <div class="ok" id="msgOk" hidden></div>
+
+  <!-- SENHA -->
+  <section id="telaSenha" hidden>
+    <div class="card">
+      <h2>Entrar no painel do dono</h2>
+      <p class="dica">Digite a senha do dono. Ela fica guardada só neste aparelho.</p>
+      <input id="senha" type="password" autocomplete="current-password" placeholder="Senha do dono">
+      <button id="btnSenha">Entrar</button>
+    </div>
+  </section>
+
+  <section id="telaPainel" hidden>
+  <div class="aviso" id="avisoConfig" hidden></div>
+
+  <div class="kpis">
+    <div class="kpi"><b id="kTotal">–</b>clientes</div>
+    <div class="kpi"><b id="kHoje">–</b>entregas hoje</div>
+    <div class="kpi"><b id="kAbertas">–</b>em aberto</div>
+  </div>
+
+  <!-- NOVA ENTREGA -->
+  <div class="card">
+    <h2>Nova entrega</h2>
+    <p class="dica">Chegou um pedido? Lance aqui. A entrega aparece na hora no app da moto escolhida, e você manda o link de acompanhamento para o cliente.</p>
+    <input id="eTel" type="tel" inputmode="tel" placeholder="WhatsApp do cliente (com DDD) — opcional">
+    <input id="eNome" placeholder="Nome do cliente">
+    <input id="eEnd" placeholder="Rua e número">
+    <input id="eBairro" placeholder="Bairro">
+    <input id="eObs" placeholder="Observação (ex.: troco para 200, casa dos fundos)">
+    <label class="t" for="eMoto">Qual moto vai levar</label>
+    <select id="eMoto"></select>
+    <button class="sec" id="btnAchar" type="button">Achar o endereço no mapa</button>
+    <div id="boxMapaEnt" hidden>
+      <p class="dica" id="dicaMapaEnt" style="margin-top:10px">Confira o ponto. Se não estiver certo, toque no mapa na casa do cliente.</p>
+      <div id="mapaEnt"></div>
+    </div>
+    <button id="btnEntrega" type="button" style="width:100%;margin-top:8px">Criar entrega</button>
+    <div id="resEntrega" style="margin-top:10px"></div>
+  </div>
+
+  <!-- MOTOS -->
+  <div class="card">
+    <h2>Motos agora</h2>
+    <div id="mapaMotos"></div>
+    <div id="listaMotos"></div>
+  </div>
+
+  <div class="card">
+    <h2>Registrar compra</h2>
+    <p class="dica">Quando o motoboy toca em "Entrega concluída", a compra já é registrada sozinha. Use aqui para uma venda feita no balcão.</p>
+    <input id="telCompra" type="tel" inputmode="tel" placeholder="WhatsApp do cliente (com DDD)">
+    <button id="btnCompra">Registrar compra</button>
+    <div id="resCompra" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card">
+    <h2>Cadastrar cliente</h2>
+    <input id="cNome" placeholder="Nome">
+    <input id="cTel" type="tel" inputmode="tel" placeholder="WhatsApp (com DDD)">
+    <input id="cEnd" placeholder="Rua e número">
+    <input id="cBairro" placeholder="Bairro">
+    <label style="display:flex;gap:8px;align-items:center;margin:4px 0 10px"><input type="checkbox" id="cCompra" style="width:auto;margin:0" checked> Já registrar a 1ª compra</label>
+    <button id="btnCadastrar">Cadastrar</button>
+    <div id="resCad" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card">
+    <h2>Clientes recentes</h2>
+    <div id="listaRecentes"></div>
+  </div>
+
+  <!-- CONFIGURAÇÃO -->
+  <div class="card" id="cardConfig">
+    <details id="detConfig">
+      <summary>Configurações da empresa e das motos</summary>
+      <div style="margin-top:12px">
+        <label class="t" for="fEmpresa">Nome da empresa</label>
+        <input id="fEmpresa" maxlength="40" placeholder="Meu Gás">
+        <label class="t" for="fZap">WhatsApp de pedidos (com DDD)</label>
+        <input id="fZap" type="tel" inputmode="tel" placeholder="(DDD) 9 0000-0000">
+        <label class="t" for="fPreco">Preço do gás de 13 kg</label>
+        <input id="fPreco" maxlength="30" placeholder="ex.: R$ 110,00">
+        <label class="t" for="fHorario">Horário de atendimento</label>
+        <input id="fHorario" maxlength="120" placeholder="ex.: Segunda a sábado, das 8h às 19h">
+        <label class="t" for="fCidade">Cidade (opcional)</label>
+        <input id="fCidade" maxlength="60" placeholder="Deixe em branco se não quiser mostrar">
+        <label class="t" for="fLoja">Endereço da loja (ponto de partida das motos e centro do mapa)</label>
+        <input id="fLoja" maxlength="120" placeholder="Rua e número da loja">
+        <div class="linha">
+          <button class="sec" id="btnLojaAchar" type="button">Achar no mapa</button>
+          <button class="sec" id="btnLojaAqui" type="button">Estou na loja agora</button>
+        </div>
+        <p class="dica" id="dicaLoja" style="margin-top:8px"></p>
+        <div id="boxMapaLoja" hidden><div id="mapaLoja"></div></div>
+
+        <h3 style="margin:14px 0 6px">Motos</h3>
+        <p class="dica">Coloque quantas motos quiser (nome ou número). Cada motoboy escolhe a sua no app.</p>
+        <div id="edMotos"></div>
+        <button class="sec" id="btnAddMoto" type="button">+ Adicionar moto</button>
+        <button id="btnSalvarCfg" type="button" style="width:100%;margin-top:14px">Salvar configurações</button>
+        <div id="resCfg"></div>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Link dos motoboys</summary>
+      <div style="margin-top:12px">
+        <p class="dica">Mande este link para os motoboys. Cada um abre no celular e escolhe a sua moto. (Em "Motos agora" tem também um link que já abre com a moto escolhida.)</p>
+        <input id="linkGeral" readonly onclick="this.select()">
+        <div class="linha">
+          <button class="sec" id="btnCopiaGeral" type="button">Copiar link</button>
+          <a class="btnl verde" id="zapGeral" target="_blank" rel="noopener" style="margin-top:0">Mandar no WhatsApp</a>
+        </div>
+        <p class="dica" style="margin-top:12px">Um motoboy saiu da empresa? Troque o link: o antigo para de funcionar e você manda o novo para quem continua.</p>
+        <button class="perigo" id="btnNovaChave" type="button">Trocar o link dos motoboys</button>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Apagar dados</summary>
+      <div style="margin-top:12px">
+        <p class="dica">Apaga clientes, entregas e posições das motos. Não dá para desfazer. Digite APAGAR para confirmar.</p>
+        <input id="confApagar" placeholder="Digite APAGAR">
+        <div class="linha">
+          <button class="perigo" id="btnApagar" type="button">Apagar clientes e entregas</button>
+          <button class="perigo" id="btnApagarTudo" type="button">Apagar tudo, até as configurações</button>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <button class="sec" id="btnSair" type="button" style="width:100%">Sair do painel neste aparelho</button>
+  <p class="dica" style="text-align:center;margin-top:14px"><a href="/guia/">Guia de uso</a></p>
+  </section>
+</div>
+
+<script>
+document.getElementById("c").textContent = CSS_MAPA;
+(function(){
+  var $ = function(s){ return document.querySelector(s); };
+  function ls(k, v){ try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
+  var K = decodeURIComponent((location.hash || "").replace(/^#/, "")) || ls("meugas_admk") || "";
+  if (location.hash) history.replaceState(null, "", location.pathname); // não deixa a senha na barra de endereço
+  var D = null, configPreenchida = false, motosEd = [];
+
+  function msg(id, t){ var e = $(id); e.textContent = t || ""; e.hidden = !t; if (t && id === "#msgOk") setTimeout(function(){ if (e.textContent === t) e.hidden = true; }, 5000); }
+  function post(url, body){
+    body.k = K;
+    return fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+      .then(function(r){ return r.json().catch(function(){ return { erro: "Sem conexão. Tente de novo." }; }).then(function(d){ if (!r.ok || d.erro) { var e = new Error(d.erro || "Erro"); e.status = r.status; throw e; } return d; }); });
+  }
+  var api = function(b){ return post("/api/admin", b); };
+  var apiEnt = function(b){ return post("/api/ent", b); };
+  function el(tag, txt, cls){ var e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; }
+  function fmt(f){ f = String(f || ""); return f.length === 11 ? "(" + f.slice(0,2) + ") " + f.slice(2,7) + "-" + f.slice(7) : f.length === 10 ? "(" + f.slice(0,2) + ") " + f.slice(2,6) + "-" + f.slice(6) : f; }
+  function hora(t){ return new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); }
+  function botao(txt, fn, cls){ var b = el("button", txt, cls); b.type = "button"; b.addEventListener("click", fn); return b; }
+  function falha(e){
+    if (e.status === 401) { ls("meugas_admk", null); K = ""; telaSenha("Senha errada. Digite de novo."); return; }
+    msg("#msgErro", e.message);
+  }
+  function telaSenha(t){ $("#telaSenha").hidden = false; $("#telaPainel").hidden = true; msg("#msgErro", t || ""); }
+
+  $("#btnSenha").addEventListener("click", function(){ K = $("#senha").value.trim(); if (!K) return; msg("#msgErro", ""); carregar(true); });
+  $("#senha").addEventListener("keydown", function(e){ if (e.key === "Enter") $("#btnSenha").click(); });
+  $("#btnSair").addEventListener("click", function(){ ls("meugas_admk", null); K = ""; $("#senha").value = ""; telaSenha(""); });
+
+  // ---------- mapas ----------
+  var mapaMotos = null, mkMotos = {}, mapaMotosAjustado = false;
+  function linkMoto(id){ return location.origin + "/entregador/#" + D.config.chaveEntregador + (id ? "&moto=" + encodeURIComponent(id) : ""); }
+
+  function desenhaMotos(){
+    var cfg = D.config, agora = D.agora, box = $("#listaMotos"); box.textContent = "";
+    if (!mapaMotos) { mapaMotos = novoMapa("mapaMotos"); if (!cfg.loja) centraNoAparelho(mapaMotos); }
+    var pts = [];
+    Object.keys(mkMotos).forEach(function(id){ if (!D.posicoes[id] || !cfg.motos.some(function(m){ return m.id === id; })) { mapaMotos.removeLayer(mkMotos[id]); delete mkMotos[id]; } });
+    cfg.motos.forEach(function(m){
+      var p = D.posicoes[m.id], minhas = D.ativas.filter(function(e){ return e.moto === m.id; });
+      var feitas = D.hoje.filter(function(e){ return e.moto === m.id && e.status === "entregue"; }).length;
+      var c = el("div", null, "moto"), topo = el("div", null, "topo"), nome = el("h3", m.nome);
+      var idade = p ? Math.round((agora - p.t) / 1000) : null;
+      var gps = idade == null ? el("span", "sem GPS ainda", "tag") : idade < 120 ? el("span", "GPS ao vivo", "tag on") : el("span", "GPS há " + (idade < 3600 ? Math.round(idade / 60) + " min" : Math.round(idade / 3600) + " h"), "tag");
+      var info = el("span", minhas.length + " em aberto · " + feitas + " entregue(s) hoje", "tag");
+      topo.appendChild(nome); topo.appendChild(gps); topo.appendChild(info); c.appendChild(topo);
+      minhas.forEach(function(e){
+        var r = el("div", null, "ent"), t = el("div");
+        t.appendChild(el("b", e.cliente)); t.appendChild(el("small", " " + e.endereco + " · " + hora(e.criado)));
+        t.appendChild(document.createTextNode(" ")); t.appendChild(el("span", e.status === "caminho" ? "a caminho" : e.aceitaEm ? "aceita" : "na fila", "tag" + (e.status === "caminho" ? " cam" : "")));
+        var bt = el("div", null, "bt");
+        var lk = botao("Link do cliente", function(){ mostraLink(e, r); }, "sec"); bt.appendChild(lk);
+        var sel = el("select"); sel.appendChild(el("option", "Passar para…")).value = "";
+        cfg.motos.forEach(function(o){ if (o.id !== m.id) sel.appendChild(el("option", o.nome)).value = o.id; });
+        sel.addEventListener("change", function(){ if (!sel.value) return; apiEnt({ acao: "mover", id: e.id, moto: sel.value }).then(function(){ msg("#msgOk", "Entrega passada para outra moto."); carregar(); }).catch(falha); });
+        if (cfg.motos.length > 1) bt.appendChild(sel);
+        bt.appendChild(botao("Entregue", function(){ if (confirm("Marcar a entrega de " + e.cliente + " como entregue?")) apiEnt({ acao: "status", id: e.id, status: "entregue" }).then(function(){ carregar(); }).catch(falha); }, "verde"));
+        bt.appendChild(botao("Cancelar", function(){ if (confirm("Cancelar a entrega de " + e.cliente + "?")) apiEnt({ acao: "status", id: e.id, status: "cancelada" }).then(function(){ carregar(); }).catch(falha); }, "perigo"));
+        r.appendChild(t); r.appendChild(bt); c.appendChild(r);
+      });
+      var lm = el("div", null, "linha"); lm.style.marginTop = "8px";
+      lm.appendChild(botao("Copiar link do motoboy", function(){ copia(linkMoto(m.id)); }, "sec")).style.cssText = "padding:7px 9px;font-size:13px";
+      var z = el("a", "Link no WhatsApp", "btnl verde"); z.style.cssText = "margin-top:0;padding:7px 9px;font-size:13px"; z.target = "_blank"; z.rel = "noopener";
+      z.href = "https://wa.me/?text=" + encodeURIComponent("App do motoboy (" + m.nome + ") — " + (cfg.empresa || "Meu Gás") + ". Abra no celular e deixe a tela ligada durante as entregas: " + linkMoto(m.id));
+      lm.appendChild(z); c.appendChild(lm);
+      box.appendChild(c);
+      if (p) {
+        pts.push([p.lat, p.lng]);
+        if (!mkMotos[m.id]) mkMotos[m.id] = L.marker([p.lat, p.lng], { icon: motoIcon(m.id) }).bindTooltip(m.nome, { direction: "top", offset: [0, -26] }).addTo(mapaMotos);
+        else mkMotos[m.id].setLatLng([p.lat, p.lng]);
+      }
+    });
+    if (pts.length && !mapaMotosAjustado) { mapaMotosAjustado = true; if (pts.length === 1) mapaMotos.setView(pts[0], 15); else mapaMotos.fitBounds(pts, { padding: [40, 40], maxZoom: 16 }); }
+  }
+
+  function copia(t){
+    var ok = function(){ msg("#msgOk", "Link copiado."); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok).catch(function(){ prompt("Copie o link:", t); });
+    else prompt("Copie o link:", t);
+  }
+  function linkCliente(e){ return location.origin + "/r/" + e.id; }
+  function mostraLink(e, onde){
+    var box = el("div"); box.style.cssText = "flex:1 1 100%";
+    var inp = el("input"); inp.readOnly = true; inp.value = linkCliente(e); inp.onclick = function(){ inp.select(); }; box.appendChild(inp);
+    var l = el("div", null, "linha");
+    l.appendChild(botao("Copiar", function(){ copia(linkCliente(e)); }, "sec"));
+    var texto = "Olá, " + e.cliente.split(" ")[0] + "! Aqui é da " + (D.config.empresa || "Meu Gás") + ". Acompanhe a moto com o seu gás por este link: " + linkCliente(e);
+    var a = el("a", "Mandar no WhatsApp", "btnl verde"); a.style.marginTop = "0"; a.target = "_blank"; a.rel = "noopener";
+    a.href = (e.fone ? "https://wa.me/55" + e.fone : "https://wa.me/") + "?text=" + encodeURIComponent(texto);
+    l.appendChild(a); box.appendChild(l);
+    var velho = onde.querySelector(".boxLink"); if (velho) velho.remove();
+    box.className = "boxLink"; onde.appendChild(box);
+  }
+
+  // ---------- nova entrega ----------
+  var mapaEnt = null, mkEnt = null, ptEnt = null;
+  function marcaEnt(lat, lng, z){
+    ptEnt = { lat: lat, lng: lng };
+    $("#boxMapaEnt").hidden = false;
+    if (!mapaEnt) {
+      mapaEnt = novoMapa("mapaEnt");
+      mapaEnt.on("click", function(ev){ marcaEnt(ev.latlng.lat, ev.latlng.lng); });
+    }
+    if (!mkEnt) mkEnt = L.marker([lat, lng], { icon: casaIcon("🏠"), draggable: true }).addTo(mapaEnt).on("dragend", function(){ var p = mkEnt.getLatLng(); ptEnt = { lat: p.lat, lng: p.lng }; });
+    else mkEnt.setLatLng([lat, lng]);
+    if (z) mapaEnt.setView([lat, lng], z);
+    setTimeout(function(){ mapaEnt.invalidateSize(); }, 50);
+  }
+  function achaEnd(){
+    var end = [$("#eEnd").value.trim(), $("#eBairro").value.trim()].filter(Boolean).join(", ");
+    if (!end) { msg("#msgErro", "Digite o endereço."); return Promise.resolve(null); }
+    var b = $("#btnAchar"); b.disabled = true; b.textContent = "Procurando…";
+    return acharEndereco(end).then(function(p){
+      b.disabled = false; b.textContent = "Achar o endereço no mapa";
+      if (p) { marcaEnt(p.lat, p.lng, 17); $("#dicaMapaEnt").textContent = p.exato ? "Achei o endereço. Confira o ponto; se precisar, toque no mapa na casa certa." : "Achei só a rua (sem o número). Toque no mapa bem na casa do cliente."; }
+      else {
+        var c = D && D.config.loja; marcaEnt(c ? c.lat : -14.2, c ? c.lng : -51.9, c ? 14 : 4);
+        $("#dicaMapaEnt").textContent = "Não achei esse endereço. Toque no mapa na casa do cliente.";
+      }
+      return p;
+    });
+  }
+  $("#btnAchar").addEventListener("click", function(){ msg("#msgErro", ""); achaEnd(); });
+  ["#eEnd", "#eBairro"].forEach(function(s){ $(s).addEventListener("change", function(){ ptEnt = null; }); });
+  $("#eTel").addEventListener("change", function(){
+    var t = $("#eTel").value; if (t.replace(/\D/g, "").length < 10) return;
+    api({ acao: "buscar", telefone: t }).then(function(d){
+      if (!d.cliente) return;
+      if (!$("#eNome").value) $("#eNome").value = d.cliente.nome;
+      if (!$("#eEnd").value) { $("#eEnd").value = d.cliente.endereco || ""; $("#eBairro").value = d.cliente.bairro || ""; ptEnt = null; }
+      msg("#msgOk", "Cliente encontrado: " + d.cliente.nome + ".");
+    }).catch(function(){});
+  });
+  $("#btnEntrega").addEventListener("click", function(){
+    msg("#msgErro", ""); var res = $("#resEntrega"); res.textContent = "";
+    var vai = ptEnt ? Promise.resolve(ptEnt) : achaEnd().then(function(p){ if (!p) throw new Error("Marque no mapa a casa do cliente e toque em Criar entrega de novo."); return ptEnt; });
+    var b = $("#btnEntrega");
+    vai.then(function(p){
+      b.disabled = true;
+      return api({ acao: "entrega", telefone: $("#eTel").value, nome: $("#eNome").value, endereco: $("#eEnd").value, bairro: $("#eBairro").value,
+                   obs: $("#eObs").value, moto: $("#eMoto").value, lat: p.lat, lng: p.lng });
+    }).then(function(d){
+      b.disabled = false;
+      var moto = D.config.motos.filter(function(m){ return m.id === d.entrega.moto; })[0];
+      res.appendChild(el("div", "Entrega criada para a " + (moto ? moto.nome : "moto") + ". Mande o link para o cliente acompanhar:", "ok"));
+      mostraLink(d.entrega, res);
+      ["#eTel","#eNome","#eEnd","#eBairro","#eObs"].forEach(function(s){ $(s).value = ""; });
+      ptEnt = null; $("#boxMapaEnt").hidden = true;
+      return carregar();
+    }).catch(function(e){ b.disabled = false; falha(e); });
+  });
+
+  // ---------- compras e clientes ----------
+  $("#btnCompra").addEventListener("click", function(){
+    msg("#msgErro", ""); $("#resCompra").textContent = "";
+    api({ acao: "compra", telefone: $("#telCompra").value }).then(function(d){
+      $("#resCompra").textContent = d.cliente.nome + ": " + d.compras + " compra(s) registrada(s).";
+      $("#telCompra").value = ""; return carregar();
+    }).catch(falha);
+  });
+  $("#btnCadastrar").addEventListener("click", function(){
+    msg("#msgErro", ""); var res = $("#resCad"); res.textContent = "";
+    api({ acao: "cadastrar", nome: $("#cNome").value, telefone: $("#cTel").value, endereco: $("#cEnd").value,
+          bairro: $("#cBairro").value, compra: $("#cCompra").checked })
+    .then(function(d){
+      var emp = D.config.empresa || "Meu Gás";
+      var texto = "Oi " + d.cliente.nome.split(" ")[0] + ", aqui é da " + emp + "! Seu cadastro está pronto. Para pedir seu gás e acompanhar a entrega, use: " + location.origin;
+      res.appendChild(el("div", (d.jaExistia ? "Já estava cadastrado." : "Cadastrado!"), "ok"));
+      var a = el("a", "Enviar mensagem no WhatsApp", "btnl verde"); a.href = "https://wa.me/55" + d.telefone + "?text=" + encodeURIComponent(texto); a.target = "_blank";
+      res.appendChild(a);
+      ["#cNome","#cTel","#cEnd","#cBairro"].forEach(function(s){ $(s).value = ""; });
+      return carregar();
+    }).catch(falha);
+  });
+
+  // ---------- configuração ----------
+  var lojaPt = null, mapaLoja = null, mkLoja = null;
+  function marcaLoja(lat, lng, z){
+    lojaPt = { lat: lat, lng: lng }; $("#boxMapaLoja").hidden = false;
+    if (!mapaLoja) { mapaLoja = novoMapa("mapaLoja"); mapaLoja.on("click", function(ev){ marcaLoja(ev.latlng.lat, ev.latlng.lng); }); }
+    if (!mkLoja) mkLoja = L.marker([lat, lng], { icon: casaIcon("🏪"), draggable: true }).addTo(mapaLoja).on("dragend", function(){ var p = mkLoja.getLatLng(); lojaPt = { lat: p.lat, lng: p.lng }; });
+    else mkLoja.setLatLng([lat, lng]);
+    if (z) mapaLoja.setView([lat, lng], z);
+    setTimeout(function(){ mapaLoja.invalidateSize(); }, 50);
+    $("#dicaLoja").textContent = "Confira o ponto da loja no mapa (toque para corrigir) e salve.";
+  }
+  $("#btnLojaAchar").addEventListener("click", function(){
+    var t = $("#fLoja").value.trim(); if (!t) return msg("#msgErro", "Digite o endereço da loja.");
+    var antes = CFG.cidade; CFG.cidade = $("#fCidade").value.trim();
+    acharEndereco(t).then(function(p){ CFG.cidade = antes; if (p) marcaLoja(p.lat, p.lng, 17); else { $("#dicaLoja").textContent = "Não achei. Use \"Estou na loja agora\" ou toque no mapa."; marcaLoja(-14.2, -51.9, 4); } });
+  });
+  $("#btnLojaAqui").addEventListener("click", function(){
+    if (!navigator.geolocation) return msg("#msgErro", "Este aparelho não informa a localização.");
+    $("#dicaLoja").textContent = "Pegando a localização…";
+    navigator.geolocation.getCurrentPosition(function(p){ marcaLoja(p.coords.latitude, p.coords.longitude, 17); },
+      function(){ $("#dicaLoja").textContent = "Não consegui a localização. Libere a localização para este site."; }, { enableHighAccuracy: true, timeout: 20000 });
+  });
+  function desenhaEdMotos(){
+    var box = $("#edMotos"); box.textContent = "";
+    motosEd.forEach(function(m, i){
+      var r = el("div", null, "motoEd"), inp = el("input"); inp.value = m.nome; inp.maxLength = 30; inp.placeholder = "Nome da moto";
+      inp.addEventListener("input", function(){ m.nome = inp.value; });
+      r.appendChild(inp);
+      r.appendChild(botao("Tirar", function(){ if (motosEd.length < 2) return msg("#msgErro", "Deixe pelo menos uma moto."); motosEd.splice(i, 1); desenhaEdMotos(); }, "sec"));
+      box.appendChild(r);
+    });
+  }
+  $("#btnAddMoto").addEventListener("click", function(){ motosEd.push({ id: "", nome: "Moto " + (motosEd.length + 1) }); desenhaEdMotos(); });
+  function preencheConfig(c){
+    $("#fEmpresa").value = c.empresa || ""; $("#fZap").value = c.whatsapp ? fmt(c.whatsapp.replace(/^55/, "")) : "";
+    $("#fPreco").value = c.preco || ""; $("#fHorario").value = c.horario || ""; $("#fCidade").value = c.cidade || "";
+    $("#fLoja").value = c.loja ? c.loja.endereco : ""; lojaPt = c.loja ? { lat: c.loja.lat, lng: c.loja.lng } : null;
+    $("#dicaLoja").textContent = c.loja ? "Loja marcada no mapa." : "Sem loja marcada: o mapa começa na localização de cada aparelho.";
+    motosEd = c.motos.map(function(m){ return { id: m.id, nome: m.nome }; }); desenhaEdMotos();
+    configPreenchida = true;
+  }
+  $("#btnSalvarCfg").addEventListener("click", function(){
+    msg("#msgErro", ""); var b = $("#btnSalvarCfg"); b.disabled = true;
+    var endLoja = $("#fLoja").value.trim();
+    api({ acao: "config", dados: {
+      empresa: $("#fEmpresa").value, whatsapp: $("#fZap").value, preco: $("#fPreco").value, horario: $("#fHorario").value,
+      cidade: $("#fCidade").value, loja: lojaPt ? { endereco: endLoja, lat: lojaPt.lat, lng: lojaPt.lng } : null, motos: motosEd
+    } }).then(function(d){
+      b.disabled = false; msg("#msgOk", "Configurações salvas.");
+      preencheConfig(d.config); return carregar();
+    }).catch(function(e){ b.disabled = false; falha(e); });
+  });
+  $("#btnCopiaGeral").addEventListener("click", function(){ copia(linkMoto("")); });
+  $("#btnNovaChave").addEventListener("click", function(){
+    if (!confirm("Trocar o link dos motoboys? O link antigo para de funcionar e você vai precisar mandar o novo para todos.")) return;
+    api({ acao: "novaChave" }).then(function(){ msg("#msgOk", "Link trocado. Mande o novo link para os motoboys."); return carregar(); }).catch(falha);
+  });
+  function apagar(tudo){
+    if ($("#confApagar").value.trim() !== "APAGAR") return msg("#msgErro", "Digite APAGAR (em maiúsculas) para confirmar.");
+    if (!confirm(tudo ? "Apagar TUDO, inclusive as configurações?" : "Apagar todos os clientes e entregas?")) return;
+    api({ acao: "apagarTudo", confirma: "APAGAR", tudo: tudo }).then(function(){
+      $("#confApagar").value = ""; msg("#msgOk", "Dados apagados."); configPreenchida = false; mapaMotosAjustado = false; return carregar();
+    }).catch(falha);
+  }
+  $("#btnApagar").addEventListener("click", function(){ apagar(false); });
+  $("#btnApagarTudo").addEventListener("click", function(){ apagar(true); });
+
+  // ---------- carregar ----------
+  function carregar(primeira){
+    if (!K) { telaSenha(""); return Promise.resolve(); }
+    return api({ acao: "resumo" }).then(function(d){
+      D = d; ls("meugas_admk", K);
+      $("#telaSenha").hidden = true; $("#telaPainel").hidden = false;
+      if (primeira) msg("#msgErro", "");
+      var c = d.config; CFG = c;
+      $("#titulo").textContent = (c.empresa || "Meu Gás") + " — painel"; document.title = "Painel — " + (c.empresa || "Meu Gás");
+      var falta = []; if (!c.whatsapp) falta.push("o WhatsApp de pedidos"); if (!c.preco) falta.push("o preço"); if (!c.horario) falta.push("o horário");
+      $("#avisoConfig").textContent = falta.length ? "Falta configurar " + falta.join(", ") + ". Abra \"Configurações da empresa e das motos\" lá embaixo." : "";
+      $("#avisoConfig").hidden = !falta.length;
+      if (falta.length && primeira) $("#detConfig").open = true;
+      $("#kTotal").textContent = d.total; $("#kHoje").textContent = d.hoje.length; $("#kAbertas").textContent = d.ativas.length;
+      var sel = $("#eMoto"), antes = sel.value; sel.textContent = "";
+      c.motos.forEach(function(m){ var o = el("option", m.nome); o.value = m.id; sel.appendChild(o); });
+      if (antes && c.motos.some(function(m){ return m.id === antes; })) sel.value = antes;
+      $("#linkGeral").value = linkMoto("");
+      $("#zapGeral").href = "https://wa.me/?text=" + encodeURIComponent("App do motoboy — " + (c.empresa || "Meu Gás") + ". Abra no celular, escolha a sua moto e deixe a tela ligada durante as entregas: " + linkMoto(""));
+      if (!configPreenchida) preencheConfig(c);
+      desenhaMotos();
+      var lr = $("#listaRecentes"); lr.textContent = "";
+      if (!d.recentes.length) lr.appendChild(el("p", "Nenhum cliente ainda.", "dica"));
+      d.recentes.forEach(function(cl){
+        var r = el("div", null, "row"), t = el("div");
+        t.appendChild(document.createTextNode(cl.nome)); t.appendChild(el("small", fmt(cl.telefone) + " · " + (cl.bairro || "sem bairro") + " · " + cl.compras + " compra(s)"));
+        r.appendChild(t);
+        r.appendChild(botao("Nova entrega", function(){ $("#eTel").value = fmt(cl.telefone); $("#eNome").value = cl.nome; $("#eEnd").value = cl.endereco || ""; $("#eBairro").value = cl.bairro || ""; ptEnt = null; $("#eNome").scrollIntoView({ behavior: "smooth", block: "center" }); }, "sec"));
+        r.appendChild(botao("+ compra", function(){
+          api({ acao: "compra", telefone: cl.telefone }).then(function(){ msg("#msgOk", "Compra registrada para " + cl.nome + "."); return carregar(); }).catch(falha);
+        }, "sec"));
+        lr.appendChild(r);
+      });
+    }).catch(falha);
+  }
+  carregar(true);
+  // atualiza as motos a cada 20 s enquanto o painel estiver aberto e visível
+  setInterval(function(){ if (!document.hidden && K && D) carregar(); }, 20000);
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden && K && D) carregar(); });
+})();
+</script>
+</body>
+</html>

@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>Entregador — Meu Gás</title><meta name="theme-color" content="#ffc400"><meta name="robots" content="noindex">
-<link rel="icon" href="/icon-192.png">
+<title>Motoboy — Meu Gás</title><meta name="theme-color" content="#ffc400"><meta name="robots" content="noindex">
+<link rel="icon" href="/icon-192.png"><link rel="manifest" href="/entregador/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
+<script src="/cfg.js"></script>
 <script src="/mapa.js"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f2f4f8;color:#0b1f3a}
@@ -31,26 +32,60 @@ button,a.b{border:0;border-radius:12px;padding:13px 14px;font-size:16px;font-wei
 <script>
 document.getElementById("c").textContent = CSS_MAPA;
 var $ = function (i) { return document.getElementById(i); };
-var h = location.hash.slice(1).split("&"), K = h[0] || "", MOTO = ((h.filter(function (x) { return x.indexOf("moto=") === 0; })[0]) || "moto=1").slice(5);
-var MOTOS_ATIVAS = ["1"]; // para reativar a Moto 2: troque por ["1", "2"]
-$("cab").textContent = "Moto " + MOTO + " — Meu Gás";
+// Link do motoboy: /entregador/#<chave>  ou  /entregador/#<chave>&moto=3 (já escolhe a moto)
+function lsE(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
+var h = location.hash.slice(1).split("&"), K = decodeURIComponent(h[0] || "") || lsE("meugas_entk") || "";
+var motoHash = (h.filter(function (x) { return x.indexOf("moto=") === 0; })[0] || "").slice(5);
+if (motoHash) lsE("meugas_moto", motoHash);
+var MOTO = lsE("meugas_moto") || "", MOTOS = [], MOTO_NOME = "", EMPRESA = "Meu Gás";
+function apiE(o) { o.k = K; return chamaApi(o); }
+function semAcesso(t) { $("mapa").style.display = "none"; $("gps").textContent = ""; $("lista").innerHTML = ""; $("rota").innerHTML = ""; var c = document.createElement("div"); c.className = "card"; c.textContent = t; $("lista").appendChild(c); }
+function escolheMoto(msg) {
+  lsE("meugas_moto", null); MOTO = ""; $("mapa").style.display = "none";
+  $("cab").textContent = "Escolha a sua moto"; $("gps").textContent = msg || "";
+  var L2 = $("lista"); L2.textContent = ""; $("rota").textContent = "";
+  var c = document.createElement("div"); c.className = "card";
+  var t = document.createElement("h3"); t.textContent = "Qual moto você está usando hoje?"; c.appendChild(t);
+  var row = document.createElement("div"); row.className = "row";
+  MOTOS.forEach(function (m) { var b = document.createElement("button"); b.className = "laranja"; b.textContent = m.nome; b.onclick = function () { lsE("meugas_moto", m.id); location.reload(); }; row.appendChild(b); });
+  c.appendChild(row); L2.appendChild(c);
+}
+if (!K) semAcesso("Este aparelho ainda não tem o link do entregador. Peça ao dono o link do app do motoboy (ele está no painel, em Motos).");
+else apiE({ acao: "config" }).then(function (d) {
+  if (d.erro) { lsE("meugas_entk", null); return semAcesso(d.erro === "Acesso negado." ? "Link do entregador inválido ou trocado. Peça ao dono o link novo." : d.erro); }
+  lsE("meugas_entk", K); MOTOS = d.motos || []; EMPRESA = d.empresa || "Meu Gás";
+  var m = MOTOS.filter(function (x) { return x.id === MOTO; })[0];
+  if (!m) return escolheMoto();
+  MOTO_NOME = m.nome; iniciaApp();
+}).catch(function () { semAcesso("Sem internet. Feche e abra de novo."); });
+
+function iniciaApp() {
+$("cab").textContent = MOTO_NOME + " — " + EMPRESA;
+var tr = document.createElement("button"); tr.className = "cinza"; tr.textContent = "Trocar moto"; tr.style.cssText = "flex:none;min-width:0;margin-left:auto;padding:8px 10px;font-size:13px";
+tr.onclick = function () { if (confirm("Trocar de moto?")) { lsE("meugas_moto", null); location.href = location.pathname + "#" + encodeURIComponent(K); location.reload(); } }; document.querySelector("header").appendChild(tr);
 var mapa = novoMapa("mapa", true), meu = null, pos = null, linha = null, marcas = [], ultRota = "";
 
 function el(t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; }
-function api(o) { o.k = K; return chamaApi(o); }
+function api(o) { return apiE(o); }
 
-// GPS: manda a posição da moto para o servidor a cada 2 s (só se tiver entrega na fila)
-var wl = null, temEntrega = true, enviando = false;
+// GPS: manda a posição da moto para o servidor no máximo a cada ~5 s e só quando ela andou (>= 15 m).
+// Parada: manda a cada 30 s. Sem entrega na fila: a cada 60 s (o dono vê onde a moto está).
+// A resposta do GPS já traz a "versão" da fila, então não precisa perguntar de novo.
+var wl = null, temEntrega = true, enviando = false, ultEnv = null, ultEnvT = 0;
 function pedeWake() {
   try { if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request("screen").then(function (s) { wl = s; s.addEventListener("release", function () { wl = null; }); }).catch(function () {}); } catch (e) {}
 }
 pedeWake();
-function enviaGps() {
-  if (/GasApp/.test(navigator.userAgent)) { $("gps").innerHTML = '<span class="ok">● GPS ligado — clientes veem a moto</span>'; return; }
-  if (!pos || enviando || !temEntrega) return;
-  enviando = true;
-  api({ acao: "gps", v: 2, moto: MOTO, lat: pos.lat, lng: pos.lng }).then(function (r) {
+function enviaGps(forca) {
+  if (!pos || enviando) return;
+  var agora = Date.now(), dt = agora - ultEnvT, dm = ultEnv ? kmReta(ultEnv, pos) * 1000 : 1e9;
+  var precisa = forca === true ? dt >= 3000 : temEntrega ? (dm >= 15 && dt >= 4500) || dt >= 30000 : dt >= 60000;
+  if (!precisa) return;
+  enviando = true; ultEnvT = agora; ultEnv = { lat: pos.lat, lng: pos.lng };
+  api({ acao: "gps", moto: MOTO, lat: pos.lat, lng: pos.lng }).then(function (r) {
     enviando = false;
+    if (r.erro && /moto/i.test(r.erro)) { lsE("meugas_moto", null); return location.reload(); }
+    if (r.v != null) versaoNova(r.v);
     $("gps").innerHTML = r.ok ? '<span class="ok">● GPS ligado — clientes veem a moto</span>' : '<span class="er">' + (r.erro || "Erro") + "</span>";
   }).catch(function () { enviando = false; });
 }
@@ -96,8 +131,8 @@ if (CELULAR && navigator.geolocation) {
   navigator.geolocation.watchPosition(function (p) { aplicaPos(p.coords.latitude, p.coords.longitude, p.timestamp); },
   function () { $("gps").innerHTML = '<span class="er">Libere a LOCALIZAÇÃO para este site</span>'; },
   { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
-  setInterval(enviaGps, 2000);
-  setInterval(function () { if (!wl) pedeWake(); if (temEntrega && ultFix && !/GasApp/.test(navigator.userAgent) && Date.now() - ultFix > 12000) $("gps").innerHTML = '<span class="er">⚠ GPS parado — deixe esta tela ABERTA e LIGADA</span>'; }, 4000);
+  setInterval(enviaGps, 1000); // só confere aqui no aparelho; a rede é usada só quando precisa
+  setInterval(function () { if (!wl) pedeWake(); if (temEntrega && ultFix && Date.now() - ultFix > 45000) $("gps").innerHTML = '<span class="er">⚠ GPS parado — deixe esta tela ABERTA e LIGADA</span>'; }, 4000);
 } else { // computador: só VISUALIZA. A posição da moto vem do celular do entregador (nunca manda a posição do computador)
   $("gps").innerHTML = "Visualizando no computador — a posição vem do celular do entregador";
   var vis = function () {
@@ -105,13 +140,13 @@ if (CELULAR && navigator.geolocation) {
     api({ acao: "motos" }).then(function (d) {
       var m = d && d.motos && d.motos[MOTO];
       if (m && Date.now() - m.t < 300000) { aplicaPos(m.lat, m.lng, m.t); $("gps").innerHTML = '<span class="ok">● Moto ao vivo (posição do celular do entregador)</span>'; }
-      else $("gps").innerHTML = '<span class="er">● Sem GPS do entregador (ele precisa abrir o link no celular ou ligar o Traccar)</span>';
+      else $("gps").innerHTML = '<span class="er">● Sem GPS do entregador (ele precisa abrir o link no celular)</span>';
     }).catch(function () {});
   };
-  vis(); setInterval(vis, 1500);
+  vis(); setInterval(vis, 5000);
 }
 // voltou do segundo plano: religa a tela acesa, manda o GPS na hora e atualiza a fila
-document.addEventListener("visibilitychange", function () { if (!document.hidden) { pedeWake(); enviaGps(); carrega(); } });
+document.addEventListener("visibilitychange", function () { if (!document.hidden) { pedeWake(); enviaGps(true); carrega(); } });
 
 function semAcento(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\(posi[cç][aã]o estimada\)/g, "").replace(/[^a-z0-9]+/g, " ").trim(); }
 function kmReta(a, b) { var R = 6371, r = function (x) { return x * Math.PI / 180; }, dl = r(b.lat - a.lat), dn = r(b.lng - a.lng), q = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dn / 2) * Math.sin(dn / 2); return 2 * R * Math.asin(Math.sqrt(q)); }
@@ -177,7 +212,7 @@ function desenha() {
   var psAll = agrupa(minhas), idxP = {}; psAll.forEach(function (p, i) { p.ents.forEach(function (x) { idxP[x.id] = i; }); });
   minhas.forEach(function (e, i) {
     var c = el("div", "card"), t = el("h3"); t.appendChild(el("span", "num", String(idxP[e.id] + 1))); t.appendChild(document.createTextNode(e.cliente));
-    c.appendChild(t); c.appendChild(el("p", "", e.endereco)); var pe = el("p", "eta"); pe.setAttribute("data-k", String(idxP[e.id])); pe.style.fontWeight = "700"; c.appendChild(pe); if (e.obs) c.appendChild(el("p", "", "Obs: " + e.obs)); c.appendChild(el("p", "", "📤 Enviada às " + new Date(e.criado).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })));
+    c.appendChild(t); c.appendChild(el("p", "", e.endereco)); var pe = el("p", "eta"); pe.setAttribute("data-k", String(idxP[e.id])); pe.style.fontWeight = "700"; c.appendChild(pe); if (e.obs) c.appendChild(el("p", "", "Obs: " + e.obs)); c.appendChild(el("p", "", "📤 Enviada às " + new Date(e.criado).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })));
     if (e.status === "caminho") c.appendChild(el("p", "ok", "A caminho do cliente"));
     var r = el("div", "row");
     if (!e.aceitaEm && e.status === "fila") { // 1º passo: aceitar. Só depois aparecem os outros botões.
@@ -185,12 +220,15 @@ function desenha() {
       var ba = el("button", "verde", "✅ Aceitar entrega"); ba.style.cssText = "width:100%;font-size:20px;padding:18px";
       ba.onclick = function () { acao(e, function (x) { x.aceitaEm = Date.now(); }, [{ acao: "aceitar", id: e.id }]); }; c.appendChild(ba); c.appendChild(btnCancela(e)); L2.appendChild(c); return;
     }
-    if (e.aceitaEm && e.status === "fila") c.appendChild(el("p", "ok", "Aceita às " + new Date(e.aceitaEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })));
+    if (e.aceitaEm && e.status === "fila") c.appendChild(el("p", "ok", "Aceita às " + new Date(e.aceitaEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })));
     if (e.status === "fila") { var b1 = el("button", "laranja", "Saí para entrega"); b1.onclick = function () { acao(e, function (x) { x.status = "caminho"; }, [{ acao: "status", id: e.id, status: "caminho" }]); }; r.appendChild(b1); }
     var b2 = el("button", "verde", "Entrega concluída ✔"); b2.onclick = function () { if (b2.getAttribute("data-ok")) acao(e, function (x) { x.status = "entregue"; }, [{ acao: "status", id: e.id, status: "entregue" }, { acao: "otimizar", moto: MOTO }]); else { b2.setAttribute("data-ok", "1"); b2.textContent = "Toque de novo para CONFIRMAR a entrega"; setTimeout(function () { b2.removeAttribute("data-ok"); b2.textContent = "Entrega concluída ✔"; }, 5000); } }; r.appendChild(b2);
     var a1 = el("a", "b cinza", "Abrir no Maps (opcional)"); a1.style.cssText = "font-size:13px;padding:8px;flex:1 1 100%;order:9"; a1.href = "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + e.lat + "," + e.lng; a1.target = "_blank"; r.appendChild(a1);
     if (e.fone) { var a2 = el("a", "b cinza", "WhatsApp do cliente"); a2.href = "https://wa.me/55" + e.fone; a2.target = "_blank"; r.appendChild(a2); }
-    var b3 = el("button", "cinza", "Passar p/ moto " + (MOTO === "1" ? "2" : "1")); b3.onclick = function () { api({ acao: "mover", id: e.id, moto: MOTO === "1" ? "2" : "1" }).then(carrega); }; if (MOTOS_ATIVAS.length > 1) r.appendChild(b3);
+    var outras = MOTOS.filter(function (m) { return m.id !== MOTO; });
+    if (outras.length) { var b3 = el("select", "cinza"); b3.style.cssText = "flex:1;min-width:46%;border:0;border-radius:12px;padding:13px 10px;font-size:15px;font-weight:700"; b3.appendChild(el("option", "", "Passar para outra moto…")).value = "";
+      outras.forEach(function (m) { b3.appendChild(el("option", "", m.nome)).value = m.id; });
+      b3.onchange = function () { if (!b3.value) return; var para = b3.value; api({ acao: "mover", id: e.id, moto: para }).then(function (x) { if (x && x.erro) alert(x.erro); carrega(); }); }; r.appendChild(b3); }
     c.appendChild(r); c.appendChild(btnCancela(e)); L2.appendChild(c);
   });
   desenhaRota(minhas); atualizaEtas();
@@ -268,20 +306,22 @@ function acompanha() {
 mapa.on("dragstart", function () { seguirAte = Date.now() + 25000; });
 mapa.on("zoomstart", function () { if (!ZA) seguirAte = Date.now() + 25000; });
 mapa.on("zoomend", function () { ZA = false; });
-carrega(); setInterval(carrega, 15000);
+carrega(); setInterval(function () { if (!document.hidden) carrega(); }, 60000); // reserva; o normal é atualizar quando a versão muda
 
-// tempo real: o servidor EMPURRA o aviso (entrega nova, mudança na fila) pelo WebSocket; sem ficar perguntando
+// Fila atualizada: a resposta do GPS traz a versão da fila da moto. Se o GPS não foi enviado
+// nos últimos 9 s (moto parada ou sem entrega), pergunta a versão a cada 10 s.
 var WSV = null;
-function conectaWS(aoMudar) {
-  var vivo = true;
-  setInterval(function () { if (document.hidden) return; api({ acao: "versao" }).then(function (r) { if (r && r.v != null) { if (WSV === null) WSV = r.v; else if (r.v !== WSV) { WSV = r.v; aoMudar({}); } } }).catch(function () {}); }, 2000);
-  return function () { return vivo; };
-}
-conectaWS(function (m) {
-  if (m.nova) { try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch (x) {} try { var c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.value = .15; o.start(); setTimeout(function () { o.stop(); c.close(); }, 450); } catch (x) {} }
+function versaoNova(v) {
+  if (WSV === null) { WSV = v; return; }
+  if (v === WSV) return;
+  WSV = v;
   if (pend === 0) carrega();
-});
-setInterval(function () { if (document.hidden || pend > 0) return; api({ acao: "versao" }).then(function (r) { if (r && r.v != null && WSV !== null && r.v !== WSV) { WSV = r.v; carrega(); } }).catch(function () {}); }, 20000); // reserva, caso o WebSocket caia
+}
+setInterval(function () {
+  if (document.hidden || pend > 0 || Date.now() - ultEnvT < 9000) return;
+  api({ acao: "versao", moto: MOTO }).then(function (r) { if (r && r.v != null) versaoNova(r.v); }).catch(function () {});
+}, 10000);
+} // fim de iniciaApp
 </script></body></html>
 
 

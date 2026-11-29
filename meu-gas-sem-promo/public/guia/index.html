@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guia — Meu Gás</title>
+<meta name="theme-color" content="#0b1f3a">
+<link rel="icon" href="/icon-192.png">
+<style>
+:root{--navy:#0b1f3a;--orange:#ff7a00;--ink:#0f172a;--mut:#5b6b82;--line:#e3e8ef;--bg:#eef2f8;--card:#fff}
+@media (prefers-color-scheme: dark){:root{--ink:#e7edf6;--mut:#a9b6c9;--line:#2a3a52;--bg:#0b1626;--card:#13233a}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+header{background:var(--navy);color:#fff;padding:14px 16px;display:flex;gap:12px;align-items:center}
+header img{width:48px;height:48px;border-radius:50%}
+main{max-width:720px;margin:0 auto;padding:8px 16px 40px}
+h1{font-size:24px;margin:18px 0 6px}
+h2{font-size:19px;margin:24px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+ol,ul{padding-left:22px}
+li{margin:4px 0}
+code{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 5px;font-size:.92em;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:10px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-size:13px}
+a{color:var(--orange)}
+</style>
+</head>
+<body>
+<header><img src="/logo.png" alt=""><b style="font-size:19px">Guia de uso</b></header>
+<main>
+<h1>Meu Gás — guia de uso</h1>
+<p>Aplicativo de pedido e entrega de gás: o cliente pede pelo WhatsApp e acompanha a moto no mapa, o motoboy recebe as entregas no celular e o dono controla tudo pelo painel.</p>
+<p>Os endereços:</p>
+<table><tr><th>Quem</th><th>Endereço</th></tr><tr><td>Cliente</td><td><code>https://SEU-SITE/</code></td></tr><tr><td>Dono (painel)</td><td><code>https://SEU-SITE/painel/</code> (pede a senha do dono)</td></tr><tr><td>Motoboy</td><td>link gerado no painel, em <b>Link dos motoboys</b> ou em <b>Motos agora</b></td></tr><tr><td>Este guia</td><td><code>https://SEU-SITE/guia/</code></td></tr></table>
+<h2>1. Primeiro acesso do dono</h2>
+<ol><li>
+Abra <code>/painel/</code> e digite a <b>senha do dono</b>. Ela fica guardada só naquele aparelho. Para sair, use <b>Sair do painel neste aparelho</b>.
+</li><li>
+Abra <b>Configurações da empresa e das motos</b> e preencha:
+<ul><li>
+<b>Nome da empresa</b>: aparece para os clientes. O padrão é "Meu Gás".
+</li><li>
+<b>WhatsApp de pedidos</b>: é para onde o botão "Pedir meu gás agora" manda o cliente. Enquanto ele estiver vazio, o botão mostra um aviso.
+</li><li>
+<b>Preço do gás de 13 kg</b> e <b>Horário de atendimento</b>: aparecem na tela do cliente.
+</li><li>
+<b>Cidade</b> (opcional): ajuda a achar os endereços no mapa. Se ficar vazia, nenhuma cidade aparece.
+</li><li>
+<b>Endereço da loja</b>: toque em <b>Achar no mapa</b> ou, estando na loja, em <b>Estou na loja agora</b>. É o centro dos mapas e o ponto de partida das motos. Sem loja marcada, o mapa começa na localização de cada aparelho.
+</li><li>
+<b>Motos</b>: já vem com Moto 1 a Moto 4. Você pode mudar os nomes, tirar motos ou tocar em <b>+ Adicionar moto</b> quantas vezes quiser.
+</li></ul>
+</li><li>
+Toque em <b>Salvar configurações</b>.
+</li></ol>
+<h2>2. Motoboys</h2>
+<ol><li>
+No painel, abra <b>Link dos motoboys</b> e toque em <b>Mandar no WhatsApp</b>. Também dá para mandar o link de uma moto específica em <b>Motos agora</b>: ele já abre com aquela moto escolhida.
+</li><li>
+O motoboy abre o link <b>no celular</b>, escolhe a moto dele e permite a <b>localização</b>.
+</li><li>
+Para virar um app na tela inicial:
+<ul><li>
+<b>Android (Chrome)</b>: menu ⋮ e depois <b>Adicionar à tela inicial</b>.
+</li><li>
+<b>iPhone (Safari)</b>: <b>Compartilhar</b> e depois <b>Adicionar à Tela de Início</b>.
+</li></ul>
+</li><li>
+Durante as entregas, a tela do app deve ficar <b>aberta e ligada</b>. É assim que o cliente vê a moto andando.
+</li><li>
+Para cada entrega, o motoboy toca em:
+<ol><li>
+<b>Aceitar entrega</b>;
+</li><li>
+<b>Saí para entrega</b>;
+</li><li>
+<b>Entrega concluída</b> (duas vezes, para confirmar). A compra é registrada sozinha no cadastro do cliente.
+</li></ol>
+</li><li>
+Ele também pode <b>Passar para outra moto</b> ou <b>Cancelar entrega</b>.
+</li><li>
+Um motoboy saiu da empresa? No painel, toque em <b>Trocar o link dos motoboys</b> e mande o link novo para quem continua. O link antigo para de funcionar.
+</li></ol>
+<h2>3. Clientes</h2>
+<ol><li>
+O cliente abre o endereço do site, faz o cadastro (nome, WhatsApp e endereço) e toca em <b>Pedir meu gás agora</b>. Abre o WhatsApp da empresa com a mensagem pronta.
+</li><li>
+Ele pode colocar o site na tela do celular pelo botão <b>Colocar na tela do meu celular</b>.
+</li><li>
+Quando o pedido chega:
+<ol><li>
+o dono lança em <b>Nova entrega</b> (WhatsApp, nome, endereço e moto);
+</li><li>
+toca em <b>Achar o endereço no mapa</b> e confere o ponto (se preciso, toca no mapa na casa certa);
+</li><li>
+toca em <b>Criar entrega</b>;
+</li><li>
+toca em <b>Mandar no WhatsApp</b> para enviar ao cliente o link de acompanhamento.
+</li></ol>
+</li><li>
+Pelo link, o cliente vê:
+<ul><li>
+qual moto leva o gás;
+</li><li>
+quantas entregas faltam antes da dele;
+</li><li>
+a moto andando no mapa, a distância e o tempo estimado.
+</li></ul>
+</li><li>
+Se o cliente entrar no site com o WhatsApp dele, aparece também o botão <b>Acompanhar meu gás no mapa</b>.
+</li></ol>
+<h2>4. Dia a dia no painel</h2>
+<ul><li>
+<b>Motos agora</b>: mostra o mapa com todas as motos, as entregas em aberto de cada uma e quantas cada moto entregou hoje. Ali você passa uma entrega para outra moto, marca como entregue ou cancela.
+</li><li>
+<b>Registrar compra</b>: para vendas no balcão. As entregas concluídas pelo motoboy já contam sozinhas.
+</li><li>
+<b>Clientes recentes</b>: tem o botão <b>Nova entrega</b>, que já preenche os dados do cliente.
+</li><li>
+<b>Apagar dados</b>: apaga clientes e entregas, se quiser, até as configurações. É preciso digitar APAGAR e não dá para desfazer.
+</li></ul>
+<h2>5. Dicas</h2>
+<ul><li>
+O GPS do motoboy é enviado no máximo a cada ~5 segundos, e só quando a moto anda. Isso economiza internet e o plano do servidor.
+</li><li>
+O motoboy fica sem sinal? O app volta a mandar a posição sozinho quando a internet volta.
+</li><li>
+Guarde a senha do dono em lugar seguro. Para trocá-la, peça a quem cuida do site (ela fica guardada na Netlify, na variável <code>ADMIN_CHAVE</code>).
+</li></ul>
+
+<p style="margin-top:28px"><a href="/">Ir para o site do cliente</a> · <a href="/painel/">Abrir o painel do dono</a></p>
+</main>
+<script>
+document.querySelectorAll("code").forEach(function (c) { c.textContent = c.textContent.replace("https://SEU-SITE", location.origin); });
+</script>
+</body>
+</html>

@@ -84,17 +84,38 @@ function distM(a, b) {
   return 2 * R * Math.asin(Math.sqrt(x));
 }
 
-// Busca o endereço em Serrana-SP (OpenStreetMap).
+// Busca o endereço no OpenStreetMap (usa a cidade e a loja configuradas no painel, se houver).
 function acharEndereco(txt) {
-  var q = txt + ", Serrana, SP, Brasil";
-  var u = "https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&countrycodes=br&viewbox=-47.65,-21.15,-47.5,-21.28&q=" + encodeURIComponent(q);
+  var c = (typeof CFG !== "undefined" && CFG) || {}, q = txt + (c.cidade ? ", " + c.cidade : "") + ", Brasil";
+  var vb = c.loja ? "&viewbox=" + (c.loja.lng - 0.3) + "," + (c.loja.lat + 0.3) + "," + (c.loja.lng + 0.3) + "," + (c.loja.lat - 0.3) : "";
+  var u = "https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&countrycodes=br" + vb + "&q=" + encodeURIComponent(q);
   return fetch(u).then(function (r) { return r.json(); }).then(function (a) {
     return a && a[0] ? { lat: parseFloat(a[0].lat), lng: parseFloat(a[0].lon), exato: !!(a[0].address && a[0].address.house_number) } : null;
   }).catch(function () { return null; });
 }
 
+// Centro inicial do mapa: a loja configurada no painel; senão, o último lugar visto neste aparelho; senão, o Brasil inteiro.
+function centroInicial() {
+  var c = (typeof CFG !== "undefined" && CFG) || {};
+  if (c.loja && isFinite(c.loja.lat)) return { c: [c.loja.lat, c.loja.lng], z: 14 };
+  try { var u = JSON.parse(localStorage.getItem("meugas_centro") || "null"); if (u && isFinite(u[0])) return { c: u, z: 14 }; } catch (e) {}
+  return { c: [-14.2, -51.9], z: 4 };
+}
+function lembraCentro(lat, lng) { try { localStorage.setItem("meugas_centro", JSON.stringify([+lat.toFixed(3), +lng.toFixed(3)])); } catch (e) {} }
+// Sem loja configurada: centraliza na localização do próprio aparelho (se a pessoa permitir).
+function centraNoAparelho(m) {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(function (p) {
+    if (m._mexeu) return;
+    lembraCentro(p.coords.latitude, p.coords.longitude);
+    m.setView([p.coords.latitude, p.coords.longitude], 14);
+  }, function () {}, { maximumAge: 600000, timeout: 15000 });
+}
+
 function novoMapa(id, giro) {
-  var m = L.map(id, { zoomControl: false, rotate: !!giro, touchRotate: false, rotateControl: false, bearing: 0 }).setView([-21.2117, -47.5959], 14);
+  var ci = centroInicial();
+  var m = L.map(id, { zoomControl: false, rotate: !!giro, touchRotate: false, rotateControl: false, bearing: 0 }).setView(ci.c, ci.z);
+  m.on("dragstart", function () { m._mexeu = true; });
   L.control.zoom({ position: "bottomright" }).addTo(m);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
   return m;
