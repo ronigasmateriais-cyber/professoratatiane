@@ -1,4 +1,4 @@
-// Guardiã v4 — aplicativo da VÍTIMA
+// Guardiã v5 — aplicativo da VÍTIMA
 (function () {
   'use strict';
   var $ = G.$, esc = G.esc;
@@ -51,7 +51,10 @@
       var h = { Authorization: 'Bearer ' + token() };
       if (!(corpo instanceof Blob)) { h['Content-Type'] = 'application/json'; corpo = JSON.stringify(corpo); }
       else h['Content-Type'] = tipo || corpo.type;
-      return fetch('/api/' + caminho, { method: 'POST', headers: h, body: corpo, cache: 'no-store' });
+      var ctl = window.AbortController ? new AbortController() : null;
+      var tm = ctl ? setTimeout(function () { ctl.abort(); }, tipo ? 30000 : 10000) : null;
+      return fetch('/api/' + caminho, { method: 'POST', headers: h, body: corpo, cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { clearTimeout(tm); return r; }, function (e) { clearTimeout(tm); throw e; });
     }
     function processar() {
       if (rodando) return;
@@ -72,6 +75,7 @@
         }
         return enviar(p.caminho, corpo, p.ct).then(function (r) {
           S.online = true;
+          if (r.ok && p.caminho === 'alerta' && p.corpo && p.corpo.id) alertaConfirmado(p.corpo.id);
           if (r.ok || (r.status >= 400 && r.status < 500 && r.status !== 401 && r.status !== 403 && r.status !== 429) || (p.tentativas || 0) > 30) {
             return tirar(ks).then(function () { rodando = false; processar(); });
           }
@@ -106,6 +110,33 @@
     if (S.tela === 'permissoes' || (!S.perm.vistas && !S.al)) { S.tela = 'permissoes'; m.innerHTML = telaPermissoes(); ligaPermissoes(); return; }
     S.tela = 'inicio'; m.innerHTML = telaInicio(); ligaInicio(); atualizaAlerta(); atualizaNet();
   }
+  function situacao() { return (S.vit && S.vit.situacao) || 'pendente'; }
+  function aprovada() { return situacao() === 'aprovada'; }
+
+  // ---------- Situação do cadastro (aprovação pela Guarda) ----------
+  function puxarCadastro() {
+    if (!token()) return;
+    G.api('vitima', { token: token() }).then(function (r) {
+      var antes = situacao();
+      S.vit.situacao = r.vitima.situacao; S.vit.motivo = r.vitima.motivo;
+      G.gravar(K_VIT, S.vit);
+      if (antes !== S.vit.situacao) {
+        if (S.tela === 'inicio') render();
+        if (S.vit.situacao === 'aprovada') avisoRapido('✅ Cadastro aprovado pela Guarda! O botão SOS já está funcionando.');
+      }
+    }).catch(function (e) {
+      if (e && e.status === 401) {
+        // cadastro não existe mais no servidor (apagado)
+        G.gravar(K_VIT, null); S.vit = null; S.al = null; G.gravar(K_AL, null); render();
+        var er = $('c_erro'); if (er) er.textContent = 'Seu cadastro não foi encontrado na Guarda. Faça o cadastro de novo.';
+      }
+    });
+  }
+  setInterval(function () { puxarCadastro(); }, 20000);
+  function avisoRapido(txt) {
+    var d = document.createElement('div'); d.className = 'toast'; d.textContent = txt; document.body.appendChild(d);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 7000);
+  }
 
   // ---------- Cadastro ----------
   var fotos = {};
@@ -126,8 +157,17 @@
           : '<label class="btn peq" style="margin:0">🖼️ Escolher foto<input type="file" accept="image/*" id="g_' + tipo + '" style="display:none"></label>') +
         (src ? '<button class="btn peq" style="background:#eee;color:#555;margin-top:6px" id="rm_' + tipo + '">Remover foto</button>' : '') + '</div></div>';
     }
+    var cs = d.contatos || [];
+    function contato(i) {
+      var c = cs[i] || {};
+      return '<div class="linha contato"><input class="ent" id="ct_nome' + i + '" placeholder="Nome" value="' + esc(c.nome || '') + '"><input class="ent" id="ct_tel' + i + '" type="tel" placeholder="Telefone com DDD" value="' + esc(c.telefone || '') + '"></div>';
+    }
+    var termo = S.vit
+      ? '<p class="aviso">Termo de consentimento aceito' + (S.vit.termoAceitoEm ? ' em ' + G.data(S.vit.termoAceitoEm) : '') + ' (versão ' + esc(S.vit.termoVersao || window.TERMO_VERSAO) + '). <a href="/privacidade/">Ver a política de privacidade</a>.</p>'
+      : '<div class="card termo" id="termo"><h3>📄 Termo de consentimento (LGPD)</h3>' + G.termoHtml() +
+        '<label class="check"><input type="checkbox" id="c_termo"> <span>Li e concordo com o termo acima. Autorizo a Guarda Municipal a usar meus dados para o meu atendimento.</span></label></div>';
     return dicaIos + '<h2>' + (S.vit ? 'Meu cadastro' : 'Cadastro (só uma vez)') + '</h2>' +
-      '<p class="aviso">Seus dados ficam guardados neste celular e na central da Guarda Municipal. Só a base e a viatura enviada veem.</p>' +
+      '<p class="aviso">Seus dados ficam guardados neste celular e na central da Guarda Municipal. Só a Guarda Municipal vê. ' + (S.vit ? '' : 'Depois de enviar, a Guarda confere e aprova o cadastro.') + '</p>' +
       campo('c_nome', 'Seu nome completo *', d.nome, 'text', '', ' autocomplete="name"') +
       campo('c_tel', 'Seu telefone *', d.telefone, 'tel', '(16) 9…', ' autocomplete="tel"') +
       campo('c_end', 'Endereço (rua e número)', d.endereco, 'text', '', ' autocomplete="street-address"') +
@@ -137,6 +177,9 @@
       campo('c_agr', 'Nome do agressor', d.agressorNome) +
       foto('agressor', 'Foto do agressor') +
       campo('c_med', 'Nº da medida protetiva <small>(opcional)</small>', d.medida) + '</div>' +
+      '<div class="card"><h3>👥 Contatos de confiança <small style="font-weight:400">(até 3, opcional)</small></h3><p>Pessoas que podem receber um SMS seu com a localização se o aplicativo não conseguir avisar a Guarda. A Guarda também vê esses contatos.</p>' +
+      contato(0) + contato(1) + contato(2) + '</div>' +
+      termo +
       '<p class="erro" id="c_erro"></p>' +
       '<button class="btn" id="c_salvar">' + (S.vit ? 'Salvar alterações' : 'Salvar cadastro') + '</button>' +
       (S.vit ? '<button class="btn sec" id="c_voltar">Voltar</button>' : '');
@@ -191,14 +234,21 @@
         nome: $('c_nome').value.trim(), telefone: $('c_tel').value.trim(), endereco: $('c_end').value.trim(),
         bairro: $('c_bairro').value.trim(), agressorNome: $('c_agr').value.trim(), medida: $('c_med').value.trim()
       };
+      dados.contatos = [0, 1, 2].map(function (i) { return { nome: $('ct_nome' + i).value.trim(), telefone: $('ct_tel' + i).value.trim() }; }).filter(function (c) { return c.telefone; });
       if (!dados.nome || !dados.telefone) { $('c_erro').textContent = 'Preencha pelo menos seu nome e telefone.'; return; }
       var corpo = Object.assign({}, dados);
+      if (!S.vit) {
+        if (!$('c_termo').checked) { $('c_erro').textContent = 'Para continuar, leia o termo de consentimento e marque a caixa "Li e concordo".'; $('termo').classList.add('falta'); $('termo').scrollIntoView({ behavior: 'smooth' }); return; }
+        corpo.consentimento = { aceito: true, versao: window.TERMO_VERSAO };
+      }
       if ('agressor' in novasFotos) corpo.fotoAgressor = novasFotos.agressor;
       if ('vitima' in novasFotos && window.MOSTRAR_FOTO_VITIMA) corpo.fotoVitima = novasFotos.vitima;
       var b = $('c_salvar'); b.disabled = true; b.textContent = 'Salvando…'; $('c_erro').textContent = '';
       G.api('vitima', { token: token(), corpo: corpo }).then(function (r) {
         var v = S.vit || {};
         v.id = r.id; if (r.token) v.token = r.token; v.dados = dados;
+        v.situacao = r.vitima.situacao; v.motivo = r.vitima.motivo;
+        if (r.vitima.consentimento) { v.termoVersao = r.vitima.consentimento.versao; v.termoAceitoEm = r.vitima.consentimento.aceitoEm; }
         return Promise.all([
           'agressor' in novasFotos ? (novasFotos.agressor ? miniatura(novasFotos.agressor) : null) : v.thumbAgressor,
           'vitima' in novasFotos ? (novasFotos.vitima ? miniatura(novasFotos.vitima) : null) : v.thumbVitima
@@ -257,15 +307,29 @@
   // ---------- Início / SOS ----------
   function telaInicio() {
     var precisaMov = window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function';
-    return '<div id="blocoAlerta"></div><div id="blocoNotif"></div>' +
-      '<div id="blocoSos"><div class="sw"><button class="sos" id="sos"><div class="fill" id="fill"></div><span style="position:relative">SOS<small>segure 2 segundos</small></span></button>' +
-      '<p class="hint">Ao acionar, a base e a viatura da Guarda Municipal recebem sua localização ao vivo, sua foto, a do agressor e o áudio do microfone.</p></div>' +
+    var sit = situacao(), blocoSit = '';
+    if (sit !== 'aprovada' && !S.al) {
+      var tit = sit === 'pendente' ? '⏳ Cadastro aguardando aprovação da Guarda — em emergência ligue 153'
+        : sit === 'desativada' ? '⛔ Seu cadastro foi desativado pela Guarda — em emergência ligue 153'
+        : '✖ Seu cadastro não foi aprovado pela Guarda — em emergência ligue 153';
+      var exp = sit === 'pendente' ? 'A Guarda Municipal vai conferir seus dados. Quando aprovar, chega o aviso <b>“Cadastro aprovado”</b> e o SOS passa a funcionar normalmente. Até lá, em perigo, <b>ligue 153</b>.'
+        : 'Procure a Guarda Municipal para saber mais. Em perigo, <b>ligue 153</b>.';
+      blocoSit = '<div class="pendente-box" id="blocoSituacao"><h2>' + tit + '</h2><a class="btn-gigante" href="tel:153">📞 LIGAR 153</a><p>' + exp + '</p></div>';
+    }
+    var hint = sit === 'aprovada' ? 'Ao acionar, a base e a viatura da Guarda Municipal recebem sua localização ao vivo, sua foto, a do agressor e o áudio do microfone.'
+      : '<b>Seu cadastro ainda não está aprovado.</b> Se apertar, o pedido chega à Guarda marcado como “cadastro NÃO APROVADO”. Ligue também para o 153.';
+    return blocoSit + '<div id="blocoAlerta"></div><div id="blocoNotif"></div>' +
+      '<div id="blocoSos"><div class="sw"><button class="sos' + (sit === 'aprovada' ? '' : ' menor') + '" id="sos"><div class="fill" id="fill"></div><span style="position:relative">SOS<small>segure 2 segundos</small></span></button>' +
+      '<p class="hint">' + hint + '</p></div>' +
       '<div class="card"><h3>📳 Sacudir o celular também aciona</h3><p id="veredito">Sacuda forte 3 vezes seguidas. Vai aparecer uma contagem de 5 segundos para cancelar se foi engano.</p><div class="bar"><div id="barra"></div></div><p id="diag" style="font-size:11.5px"></p>' +
       (precisaMov ? '<button class="btn peq" id="libera">Liberar sensor (iPhone)</button>' : '') + '</div></div>' +
       '<a class="btn verm" id="tel153" href="tel:153">📞 Ligar 153 – Guarda Municipal</a><a class="btn sec" href="tel:180">📞 Ligar 180 – Central da Mulher</a>' +
       '<p class="aviso" id="filaTxt" style="margin-top:12px"></p>' +
       '<div class="card" style="margin-top:14px"><h3>Importante</h3><p>Mantenha o Guardiã aberto e a tela desbloqueada durante o alerta: no iPhone, com a tela bloqueada o navegador para de enviar o GPS e o áudio. No iPhone também existe o <b>SOS de Emergência</b>: aperte o botão lateral 5 vezes.</p></div>' +
-      '<button class="btn sec peq" id="editar">✏️ Meu cadastro</button>';
+      '<div class="card"><h3>🧪 Conferir se está funcionando</h3><p>De vez em quando, faça um teste: a base recebe um aviso marcado como TESTE (nenhuma viatura sai) e você vê se chegou.</p><button class="btn peq" id="teste">🧪 Fazer um teste</button></div>' +
+      '<button class="btn sec peq" id="editar">✏️ Meu cadastro</button>' +
+      '<button class="btn peq apagar" id="apagar">🗑️ Apagar meus dados</button>' +
+      '<p class="aviso" style="text-align:center;margin-top:10px"><a href="/privacidade/">Política de privacidade</a> · <a href="/tutorial/#vitima">Como usar</a></p>';
   }
   var hold = null;
   function ligaInicio() {
@@ -280,6 +344,8 @@
     }
     if ($('libera')) $('libera').onclick = function () { pedirMovimento().then(function (r) { if (r !== 'granted') alert('O iPhone não liberou o sensor. Feche e abra o app e toque de novo em "Liberar sensor".'); }); };
     $('editar').onclick = function () { S.editando = true; render(); };
+    $('teste').onclick = fazerTeste;
+    $('apagar').onclick = apagarDados;
     G.cartaoNotificacao($('blocoNotif'), { token: token(), texto: 'Avisa no seu celular quando a base receber o alerta, quando a viatura estiver a caminho, quando ela chegar e quando o atendimento for encerrado.' });
     if (!pushRenovado && token()) { pushRenovado = true; G.renovarPush(token()); }
   }
@@ -304,9 +370,10 @@
     if (S.cd) { clearInterval(S.cd); S.cd = null; $('ov').classList.remove('on'); }
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     if (S.al) { iniciarRecursos(); render(); return; }
-    S.al = { id: uuid(), inicio: Date.now(), origem: origem, seq: 0 };
+    S.al = { id: uuid(), inicio: Date.now(), origem: origem, seq: 0, confirmado: false };
     S.sit = { status: 'novo' };
     G.gravar(K_AL, S.al);
+    vigiarEnvio();
     Fila.add('json', 'alerta', { id: S.al.id, inicio: S.al.inicio, origem: origem });
     iniciarRecursos();
     render();
@@ -325,6 +392,103 @@
     clearInterval(S.timerSit);
   }
 
+  // ---------- Plano B: o alerta não chegou à base ----------
+  var timerFalha = null;
+  function vigiarEnvio() {
+    clearTimeout(timerFalha);
+    if (!S.al || S.al.confirmado !== false) return; // alertas antigos (sem o campo) não abrem a tela de falha
+    var aid = S.al.id, falta = (window.TEMPO_FALHA_SOS_S || 8) * 1000 - (Date.now() - S.al.inicio);
+    timerFalha = setTimeout(function () { if (S.al && S.al.id === aid && !S.al.confirmado) mostrarFalha(); }, Math.max(0, falta));
+  }
+  function alertaConfirmado(aid) {
+    if (!S.al || S.al.id !== aid || S.al.confirmado) return;
+    S.al.confirmado = true; G.gravar(K_AL, S.al); clearTimeout(timerFalha);
+    var e = $('falhaEstado');
+    if (e) { e.className = 'falha-ok'; e.innerHTML = '✅ Agora a base RECEBEU o seu alerta. A Guarda já está vendo. Se ainda não ligou, ligue 153.'; }
+    atualizaAlerta();
+  }
+  function telefoneSms(t) { return String(t || '').replace(/[^\d+]/g, ''); }
+  function textoSms() {
+    var nome = (S.vit && S.vit.dados && S.vit.dados.nome) || '';
+    var g = S.gps;
+    return 'SOCORRO! Aqui é ' + nome + '. Estou em perigo e o aplicativo Guardiã não conseguiu avisar a Guarda Municipal. ' +
+      (g ? 'Minha localização: https://maps.google.com/?q=' + g.lat.toFixed(6) + ',' + g.lng.toFixed(6) + ' (precisão ' + g.acc + ' m, ' + G.hora(g.t).slice(0, 5) + '). '
+        : (S.vit && S.vit.dados && S.vit.dados.endereco ? 'Meu endereço: ' + S.vit.dados.endereco + (S.vit.dados.bairro ? ', ' + S.vit.dados.bairro : '') + '. ' : '')) +
+      'Ligue 153 (Guarda Municipal) e me procure.';
+  }
+  function linkSms(numeros) {
+    // Android usa "?body=", iPhone usa "&body="
+    return 'sms:' + numeros.join(',') + (G.ehIphone ? '&' : '?') + 'body=' + encodeURIComponent(textoSms());
+  }
+  function botoesSms() {
+    var cs = ((S.vit && S.vit.dados && S.vit.dados.contatos) || []).filter(function (c) { return telefoneSms(c.telefone); });
+    if (!cs.length) return '<a class="btn sms" id="smsTodos" href="' + esc(linkSms([])) + '">💬 Mandar SMS com minha localização</a><p class="aviso-claro">Você não cadastrou contatos de confiança: escolha para quem mandar na tela de mensagem.</p>';
+    var nums = cs.map(function (c) { return telefoneSms(c.telefone); });
+    return '<a class="btn sms" id="smsTodos" href="' + esc(linkSms(nums)) + '">💬 Mandar SMS com minha localização' + (cs.length > 1 ? ' (para os ' + cs.length + ' contatos)' : ' para ' + esc(cs[0].nome || cs[0].telefone)) + '</a>' +
+      (cs.length > 1 ? '<div class="linha" style="flex-wrap:wrap">' + cs.map(function (c, i) { return '<a class="btn sms peq" data-sms="' + i + '" href="' + esc(linkSms([telefoneSms(c.telefone)])) + '">💬 ' + esc(c.nome || c.telefone) + '</a>'; }).join('') + '</div>' : '');
+  }
+  function mostrarFalha() {
+    var f = $('falha');
+    if (!f) { f = document.createElement('div'); f.id = 'falha'; f.className = 'falha-tela'; document.body.appendChild(f); }
+    f.innerHTML = '<div class="falha-int"><h2>⚠️ NÃO CONSEGUI AVISAR A BASE</h2>' +
+      '<p>O alerta ainda não chegou à Guarda (sem internet ou sistema fora do ar). <b>Não espere: ligue agora.</b></p>' +
+      '<a class="btn-gigante branco" href="tel:153">📞 LIGAR 153</a>' +
+      '<div id="falhaSms">' + botoesSms() + '</div><p class="aviso-claro">O celular abre a mensagem já escrita: é só tocar em <b>Enviar</b>.</p>' +
+      '<p id="falhaEstado" class="falha-tentando">🔄 Continuo tentando avisar a base sozinho…</p>' +
+      '<button class="btn sec" id="falhaFechar">Fechar esta tela (continuo tentando)</button></div>';
+    $('falhaFechar').onclick = function () { f.parentNode.removeChild(f); };
+    if (navigator.vibrate) navigator.vibrate([600, 200, 600, 200, 600]);
+  }
+  function atualizaFalha() { var s = $('falhaSms'); if (s) s.innerHTML = botoesSms(); }
+
+  // ---------- Teste ----------
+  function fazerTeste() {
+    if (S.al) return;
+    if (!confirm('Fazer um teste agora?\n\nA base da Guarda recebe um aviso marcado como TESTE. Nenhuma viatura sai.')) return;
+    var id = uuid(), fim = false, timerT = null, pol = null;
+    var tela = function (h) { $('md').innerHTML = h + '<button class="btn sec" id="tFechar">Fechar</button>'; $('ov').classList.add('on'); $('tFechar').onclick = function () { fim = true; clearInterval(pol); $('ov').classList.remove('on'); }; };
+    tela('<h2 style="color:var(--r)">🧪 Enviando teste…</h2><p>Aguarde alguns segundos.</p>');
+    var falhou = function (msg) {
+      if (fim) return; fim = true; clearTimeout(timerT);
+      tela('<h2>❌ O teste NÃO chegou à base</h2><p>' + esc(msg || 'Não consegui falar com o sistema da Guarda em ' + (window.TEMPO_FALHA_SOS_S || 8) + ' segundos. Confira se a internet está ligada e tente de novo.') + '</p><p><b>Em emergência, ligue 153.</b></p><a class="btn verm" href="tel:153">📞 Ligar 153</a>');
+    };
+    timerT = setTimeout(function () { falhou(); }, (window.TEMPO_FALHA_SOS_S || 8) * 1000);
+    G.api('alerta', { token: token(), corpo: { id: id, teste: true, inicio: Date.now() }, timeout: (window.TEMPO_FALHA_SOS_S || 8) * 1000 }).then(function () {
+      if (fim) return; clearTimeout(timerT);
+      var enviarPos = function (g) { G.api('alerta/' + id + '/posicao', { token: token(), corpo: { lat: g.lat, lng: g.lng, acc: g.acc, t: g.t } }).catch(function () {}); };
+      if (S.gps) enviarPos(S.gps);
+      else if (navigator.geolocation) navigator.geolocation.getCurrentPosition(function (p) { enviarPos({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy), t: Date.now() }); }, function () {}, { enableHighAccuracy: true, timeout: 15000 });
+      var pronto = function (t) { tela('<h2 style="color:var(--ok)">✅ ' + t + '</h2><p>O aplicativo está funcionando: o aviso chegou ao sistema da Guarda Municipal.</p>'); };
+      tela('<h2 style="color:var(--ok)">✅ O teste chegou ao sistema da Guarda</h2><p>Aguardando a base conferir… (pode fechar esta janela)</p>');
+      var t0 = Date.now();
+      pol = setInterval(function () {
+        if (fim || Date.now() - t0 > 180000) { clearInterval(pol); return; }
+        G.api('alerta/' + id + '/situacao', { token: token() }).then(function (r) {
+          if (fim) return;
+          if (r.status === 'encerrado') { clearInterval(pol); pronto('A base conferiu o seu teste. Tudo funcionando!'); }
+          else if (r.status === 'recebido') pronto('A base VIU o seu teste');
+        }).catch(function () {});
+      }, 3000);
+    }).catch(function (e) {
+      if (e && e.status) falhou(e.erro); else falhou();
+    });
+  }
+
+  // ---------- Apagar meus dados (LGPD) ----------
+  function apagarDados() {
+    if (S.al) { alert('Você tem um alerta aberto. Cancele ou espere o atendimento terminar antes de apagar os dados.'); return; }
+    if (!confirm('Apagar todos os seus dados?\n\nSeu cadastro, suas fotos, contatos, e o áudio e as localizações dos seus alertas serão apagados da Guarda Municipal e deste celular.\n\nDepois disso o botão SOS deixa de funcionar até você se cadastrar de novo.')) return;
+    if (!confirm('Tem certeza? Isso não pode ser desfeito.')) return;
+    G.api('vitima', { token: token(), metodo: 'DELETE' }).then(function () {
+      ['gv4_vit', 'gv4_perm', 'gv4_alerta', 'gv4_push_ok'].forEach(function (k) { G.gravar(k, null); });
+      try { indexedDB.deleteDatabase('guardia-v4'); } catch (e) {}
+      try { navigator.serviceWorker.getRegistration('/').then(function (r) { return r && r.pushManager.getSubscription(); }).then(function (s) { if (s) s.unsubscribe(); }).catch(function () {}); } catch (e) {}
+      S.vit = null; S.perm = {}; S.al = null;
+      $('main').innerHTML = '<div class="card" style="margin-top:20px;text-align:center"><h2>🗑️ Seus dados foram apagados</h2><p>O cadastro, as fotos, os contatos, o áudio e as localizações foram apagados da Guarda Municipal e deste celular.</p><p>Em emergência ligue <b>153</b> ou <b>180</b>.</p></div><a class="btn verm" href="tel:153">📞 Ligar 153</a><button class="btn sec" id="novoCad">Fazer um novo cadastro</button>';
+      $('novoCad').onclick = function () { render(); };
+    }).catch(function (e) { alert((e && e.erro) || 'Sem internet. Conecte e tente de novo.'); });
+  }
+
   // ---------- GPS ----------
   function iniciarGps() {
     if (!navigator.geolocation) { S.gpsErro = 'Este aparelho não tem GPS disponível.'; return; }
@@ -334,6 +498,7 @@
       S.gps = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy), t: p.timestamp || Date.now() };
       enviarPosicao();
       atualizaAlerta();
+      atualizaFalha();
     }, function (e) {
       S.gpsErro = e.code === 1 ? 'Localização negada. Vá em Ajustes → Privacidade → Serviços de Localização e permita.' : 'Procurando sinal de GPS…';
       atualizaAlerta();
@@ -396,7 +561,7 @@
   function puxarSituacao() {
     if (!S.al) return;
     G.api('alerta/' + S.al.id + '/situacao', { token: token() }).then(function (r) {
-      S.online = true; S.sit = r; atualizaAlerta();
+      S.online = true; S.sit = r; alertaConfirmado(S.al.id); atualizaAlerta();
       if (r.status === 'encerrado') { pararRecursos(); }
     }).catch(function (e) { if (!e || !e.status) { S.online = false; atualizaNet(); } });
   }
@@ -427,7 +592,9 @@
     else prec = 'Precisão: <b class="' + G.classePrec(g.acc) + '-t" style="color:' + (g.acc <= 15 ? 'var(--ok)' : g.acc <= 30 ? 'var(--at)' : 'var(--v)') + '">±' + g.acc + ' m</b>' + (g.acc > 30 ? ' — melhorando a precisão…' : '') + '<br><small>' + g.lat.toFixed(5) + ', ' + g.lng.toFixed(5) + ' · ' + G.hora(g.t) + '</small>';
     var mic = S.micErro ? '<span class="ruim-t">' + esc(S.micErro) + '</span>' : S.gravando ? 'Gravando e enviando · ' + S.trechos + ' trecho(s) de 10 s' : 'Ligando o microfone…';
     var tela = S.telaAcesa ? 'Tela mantida acesa' : (G.telaAcesaSuportada() ? 'Não deixe a tela apagar' : 'Este aparelho não segura a tela acesa: toque nela de vez em quando');
-    bl.innerHTML = '<div class="ativo"><h2>🆘 SOS ATIVO</h2><p>Fique em local seguro. Mantenha esta tela aberta.</p></div>' +
+    var envio = S.al.confirmado !== false ? '' : '<div class="estado" style="border-color:var(--v)"><b class="ruim-t">📡 Ainda tentando avisar a base…</b> <button class="btn verm peq" id="verFalha">Ver opções de emergência</button></div>';
+    var naoAprov = !aprovada() ? '<div class="estado" style="border-color:var(--at);background:#fff6dd"><b>⚠️ Seu cadastro ainda não foi aprovado.</b> O pedido chega à Guarda marcado como NÃO APROVADO. <b>Ligue 153 também.</b></div>' : '';
+    bl.innerHTML = '<div class="ativo"><h2>🆘 SOS ATIVO</h2><p>Fique em local seguro. Mantenha esta tela aberta.</p></div>' + naoAprov + envio +
       '<div class="estado" style="border-color:' + txt[2] + '"><div class="grande" style="color:' + txt[2] + '">' + txt[0] + ' ' + txt[1] + '</div></div>' +
       '<div class="estado">' +
       '<div class="item"><i>📍</i><div>' + prec + '</div></div>' +
@@ -437,12 +604,14 @@
       '</div>' +
       '<a class="btn verm" href="tel:153">📞 Ligar 153 agora</a>' +
       '<button class="btn sec peq" id="cancelar" style="margin-top:14px">Foi engano — cancelar alerta</button>';
+    if ($('verFalha')) $('verFalha').onclick = mostrarFalha;
     $('cancelar').onclick = function () {
       if (!confirm('Cancelar o alerta? A Guarda será avisada que foi engano.')) return;
       var aid = S.al.id;
       G.api('alerta/' + aid + '/cancelar', { token: token(), corpo: {} }).catch(function () {
         Fila.add('json', 'alerta/' + aid + '/cancelar', {});
       });
+      clearTimeout(timerFalha); var f = $('falha'); if (f) f.parentNode.removeChild(f);
       pararRecursos(); S.al = null; S.sit = null; G.gravar(K_AL, null); render();
     };
   }
@@ -485,6 +654,7 @@
   // ================= INÍCIO =================
   if (!(window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function')) ouvirSensor();
   render();
-  if (S.al) iniciarRecursos(); // retoma um alerta que ficou aberto
+  if (S.al) { iniciarRecursos(); vigiarEnvio(); } // retoma um alerta que ficou aberto
   Fila.processar();
+  puxarCadastro();
 })();

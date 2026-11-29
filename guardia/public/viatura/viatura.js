@@ -1,39 +1,28 @@
-// Guardiã v4 — VIATURA
+// Guardiã v5 — VIATURA
 (function () {
   'use strict';
-  var $ = G.$, esc = G.esc, K = 'gv4_viatura';
+  var $ = G.$, esc = G.esc, K = 'gv5_viatura';
   var S = { sessao: G.ler(K), eu: null, watch: null, ultEnvio: 0, alertas: [], aberto: null, painel: null, mapa: null, timer: null, conhecidos: {}, servico: null, abrirDepois: G.alertaDaUrl() };
-  if (S.sessao && S.sessao.exp < Date.now()) S.sessao = null;
+  if (S.sessao && (S.sessao.exp < Date.now() || !S.sessao.matricula)) S.sessao = null;
 
   function login() {
     $('dir').innerHTML = ''; $('servico').innerHTML = '';
-    var ult = G.ler('gv4_vtr_nome') || 'VTR 01';
-    $('main').innerHTML = '<div style="max-width:360px;margin:20px auto"><h2>Entrar na viatura</h2>' +
-      '<label class="campo" for="vtr">Identificação da viatura</label><input class="ent" id="vtr" value="' + esc(ult) + '" placeholder="VTR 01">' +
-      '<label class="campo" for="nomeG">Nome do guarda <small>(opcional — aparece para a base)</small></label><input class="ent" id="nomeG" autocomplete="name" value="' + esc(G.ler('gv4_guarda_nome') || '') + '">' +
-      '<label class="campo" for="pin">PIN das viaturas</label><input class="ent" id="pin" type="password" inputmode="numeric" autocomplete="off">' +
-      '<p class="erro" id="err"></p><button class="btn" id="ent">Entrar</button></div>';
-    var ir = function () {
-      G.ativarAlarme();
-      var nome = $('vtr').value.trim();
-      G.gravar('gv4_vtr_nome', nome);
-      G.gravar('gv4_guarda_nome', $('nomeG').value.trim().slice(0, 60));
-      G.gravar('gv4_servico_viatura', null);
-      G.api('acesso', { corpo: { papel: 'viatura', pin: $('pin').value, vtr: nome } }).then(function (r) {
-        S.sessao = r; G.gravar(K, r); iniciar();
-      }).catch(function (e) { $('err').textContent = (e && e.erro) || 'Sem internet.'; });
-    };
-    $('ent').onclick = ir;
-    $('pin').onkeydown = function (e) { if (e.key === 'Enter') ir(); };
+    if (S.vigia) { S.vigia.parar(); S.vigia = null; }
+    pararGps();
+    G.Login($('main'), { papel: 'viatura', aoEntrar: function (r) { S.sessao = r; G.gravar(K, r); iniciar(); } });
   }
 
   function cabecalho() {
-    $('sub').textContent = S.sessao.vtr + ' · Guarda Municipal de Serrana';
-    $('dir').innerHTML = '<span id="net" class="status-net"></span><br><button id="alarme">' + (G.alarmeAtivo ? '🔔 Alarme ativo' : '🔕 Ativar alarme') + '</button><button id="sair">Sair</button>';
+    $('sub').textContent = S.sessao.vtr + ' · ' + S.sessao.nome + ' (' + S.sessao.matricula + ')';
+    $('dir').innerHTML = '<span id="net" class="status-net"></span><br><button id="alarme">' + (G.alarmeAtivo ? '🔔 Alarme ativo' : '🔕 Ativar alarme') + '</button><button id="senha">🔑</button><button id="sair">Sair</button>';
+    $('senha').onclick = function () {
+      var j = G.janela('<div></div>');
+      G.TrocarSenha(j.el.firstChild, { sessao: S.sessao, aoCancelar: j.fechar, aoTrocar: function (r) { S.sessao = r; G.gravar(K, r); j.fechar(); alert('Senha trocada.'); } });
+    };
     $('alarme').onclick = function () { if (G.ativarAlarme()) this.textContent = '🔔 Alarme ativo'; };
     $('sair').onclick = function () {
       if (!confirm('Sair desta viatura? Este aparelho fica de folga e para de receber notificações.')) return;
-      var fim = function () { G.gravar(K, null); location.reload(); };
+      var fim = function () { G.gravar(K, null); location.href = '/viatura/'; };
       G.salvarAparelho(S.sessao.token, { emServico: false, sub: null }).then(fim, fim);
     };
   }
@@ -41,8 +30,10 @@
   function emServico() { return !S.servico || S.servico.emServico; }
 
   function iniciar() {
+    if (S.sessao.trocarSenha) { G.TrocarSenha($('main'), { sessao: S.sessao, primeira: true, aoTrocar: function (r) { S.sessao = r; G.gravar(K, r); iniciar(); } }); return; }
     cabecalho();
-    S.servico = new G.Servico($('servico'), { perfil: 'viatura', token: S.sessao.token, aoMudar: mudouServico });
+    if (!S.vigia) S.vigia = new G.Vigia({ comSom: emServico });
+    S.servico = new G.Servico($('servico'), { perfil: 'viatura', token: S.sessao.token, nome: S.sessao.nome, aoMudar: mudouServico });
     G.renovarPush(S.sessao.token);
     if (emServico()) { iniciarGps(); G.manterTelaAcesa(true); }
     telaEspera();
@@ -119,6 +110,7 @@
     S.ocupado = true;
     G.api('viatura/painel', { token: S.sessao.token }).then(function (d) {
       S.ocupado = false;
+      if (S.vigia) S.vigia.ok();
       S.alertas = d.alertas;
       $('net').innerHTML = '<span style="color:#b9f5d0">● ao vivo</span> ' + G.hora(Date.now());
       var novos = d.alertas.filter(function (a) { return !S.conhecidos[a.id + a.vtr]; });
@@ -132,7 +124,7 @@
       if (!S.aberto && d.alertas.length) abrir(d.alertas[0].id);
     }).catch(function (e) {
       S.ocupado = false;
-      if (e && e.status === 401) { G.gravar(K, null); S.sessao = null; clearInterval(S.timer); login(); return; }
+      if (e && e.status === 401) { G.gravar(K, null); S.sessao = null; clearInterval(S.timer); G.pararAlarme(); if (S.painel) { S.painel.fechar(); S.painel = null; } login(); $('lgErro').textContent = 'Sua sessão terminou (senha trocada, acesso desativado ou prazo vencido). Entre de novo.'; return; }
       $('net').innerHTML = '<span style="color:#ffd0d0">● sem conexão</span>';
     });
   }

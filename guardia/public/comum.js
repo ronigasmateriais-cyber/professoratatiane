@@ -1,4 +1,4 @@
-// Guardiã v4 — funções comuns às três telas
+// Guardiã v5 — funções comuns às telas
 (function () {
   'use strict';
   var G = (window.G = {});
@@ -29,6 +29,13 @@
     no_local: 'VIATURA NO LOCAL',
     encerrado: 'ENCERRADO'
   };
+  G.NOMES_SITUACAO = { pendente: 'aguardando aprovação', aprovada: 'aprovado', recusada: 'recusado', desativada: 'desativado' };
+  G.htmlContatos = function (cs) {
+    cs = cs || [];
+    if (!cs.length) return 'nenhum informado';
+    return cs.map(function (c) { return G.esc(c.nome || 'Contato') + ': <a href="tel:' + G.esc(c.telefone) + '">' + G.esc(c.telefone) + '</a>'; }).join('<br>');
+  };
+  G.data = function (t) { return t ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'; };
   G.ler = function (k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   G.gravar = function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
@@ -40,14 +47,18 @@
     var corpo = op.corpo;
     if (corpo !== undefined && !(corpo instanceof Blob)) { h['Content-Type'] = 'application/json'; corpo = JSON.stringify(corpo); }
     if (corpo instanceof Blob) h['Content-Type'] = op.tipo || corpo.type || 'application/octet-stream';
-    return fetch('/api/' + caminho, { method: op.metodo || (corpo !== undefined ? 'POST' : 'GET'), headers: h, body: corpo, cache: 'no-store' })
+    // tempo máximo de espera: servidor travado conta como "sem conexão"
+    var ctl = window.AbortController ? new AbortController() : null;
+    var tm = ctl ? setTimeout(function () { ctl.abort(); }, op.timeout || 12000) : null;
+    return fetch('/api/' + caminho, { method: op.metodo || (corpo !== undefined ? 'POST' : 'GET'), headers: h, body: corpo, cache: 'no-store', signal: ctl ? ctl.signal : undefined })
       .then(function (r) {
+        clearTimeout(tm);
         if (op.bin) return r.ok ? r.blob() : Promise.reject({ status: r.status });
         return r.json().catch(function () { return {}; }).then(function (j) {
           if (!r.ok) { j.status = r.status; return Promise.reject(j); }
           return j;
         });
-      });
+      }, function (e) { clearTimeout(tm); return Promise.reject({ semRede: true, erro: 'Sem conexão com o sistema.' }); });
   };
   // imagem protegida: baixa com o token e mostra via URL local
   G.imgProtegida = function (img, caminho, token) {
@@ -241,13 +252,13 @@
   };
 
   // ---- botão grande "EM SERVIÇO / DE FOLGA" (base e viatura) ----
-  // op: {perfil:'base'|'viatura', token, aoMudar(emServico)}
+  // op: {perfil:'base'|'viatura', token, nome (do cadastro do guarda), aoMudar(emServico)}
   G.Servico = function (el, op) {
     this.el = el; this.op = op;
-    this.k = 'gv4_servico_' + op.perfil;
+    this.k = 'gv5_servico_' + op.perfil;
     var salvo = G.ler(this.k);
     this.emServico = salvo ? salvo.emServico !== false : true; // ao entrar pela primeira vez: em serviço
-    this.nome = (salvo && salvo.nome) || G.ler('gv4_guarda_nome') || '';
+    this.nome = op.nome || '';
     this.desenhar();
     this.salvar();
   };
@@ -255,24 +266,14 @@
     var self = this, on = this.emServico;
     this.el.innerHTML = '<button type="button" class="servico ' + (on ? 'on' : 'off') + '" id="btnServico" aria-pressed="' + on + '">' +
       '<span class="s1">' + (on ? '🟢 EM SERVIÇO — recebendo ocorrências' : '⚪ DE FOLGA — sem notificações') + '</span>' +
-      '<span class="s2">' + (on ? (this.nome ? 'Guarda: ' + G.esc(this.nome) + ' · ' : '') + 'toque para ficar de folga' : 'Toque para entrar em serviço') + '</span></button>' +
-      (on ? '<button type="button" class="servico-nome" id="btnNome">' + (this.nome ? '✏️ Trocar nome do guarda' : '✏️ Informar nome do guarda') + '</button>' : '') +
+      '<span class="s2">' + (this.nome ? 'Guarda: ' + G.esc(this.nome) + ' · ' : '') + (on ? 'toque para ficar de folga' : 'toque para entrar em serviço') + '</span></button>' +
       '<p class="servico-erro" id="servErro"></p>';
     G.$('btnServico').onclick = function () { self.alternar(); };
-    if (G.$('btnNome')) G.$('btnNome').onclick = function () { self.pedirNome(); };
-  };
-  G.Servico.prototype.pedirNome = function () {
-    var n = window.prompt('Nome do guarda neste aparelho (aparece para a base):', this.nome || '');
-    if (n == null) return;
-    this.nome = String(n).trim().slice(0, 60);
-    G.gravar('gv4_guarda_nome', this.nome);
-    this.desenhar(); this.salvar();
   };
   G.Servico.prototype.alternar = function () {
     this.emServico = !this.emServico;
     if (this.emServico) G.ativarAlarme();
     this.desenhar(); this.salvar();
-    if (this.emServico && !this.nome) this.pedirNome();
     if (this.op.aoMudar) this.op.aoMudar(this.emServico);
   };
   G.Servico.prototype.salvar = function () {
@@ -408,7 +409,7 @@
     el.innerHTML =
       '<div class="card" style="background:#fff;border:2px solid var(--v)">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0" data-c="titulo">Carregando…</h2><span class="chip" data-c="chip"></span></div>' +
-      '<p class="aviso" data-c="sub"></p></div>' +
+      '<p class="aviso" data-c="sub"></p><div data-c="faixa"></div></div>' +
       '<div class="mapa" data-c="mapa"></div>' +
       '<div class="card prec" data-c="prec" style="margin-top:10px">Aguardando a primeira posição da vítima…</div>' +
       (viat ? '<div class="linha"><a class="btn azul" data-c="gmaps" target="_blank" rel="noopener">🗺️ Abrir no Google Maps</a><a class="btn" style="background:#33ccff;color:#05324a" data-c="waze" target="_blank" rel="noopener">🚗 Abrir no Waze</a></div>' : '') +
@@ -454,10 +455,16 @@
     this.viaturas = d.viaturas;
     // relógio do servidor x aparelho
     var dif = Date.now() - agora;
-    this.c.titulo.textContent = '🆘 ' + (v.nome || 'Vítima');
+    this.c.titulo.textContent = (a.teste ? '🧪 TESTE – ' : a.naoAprovado ? '⚠️ ' : '🆘 ') + (v.nome || (a.titularApagou ? 'Cadastro apagado pela titular' : 'Vítima'));
+    this.c.faixa.innerHTML = a.teste
+      ? '<div class="faixa-tipo teste">🧪 ALERTA DE TESTE — a vítima está conferindo se o aplicativo funciona. <b>Não envie viatura.</b> Toque em “Teste conferido” para encerrar.</div>'
+      : a.naoAprovado
+        ? '<div class="faixa-tipo naoaprov">⚠️ SOS de cadastro NÃO APROVADO (' + G.esc(G.NOMES_SITUACAO[(v && v.situacao) || a.situacaoCadastro] || 'pendente') + '). Pode ser uma emergência real: ligue para a vítima' + (v.telefone ? ' (<a href="tel:' + G.esc(v.telefone) + '">' + G.esc(v.telefone) + '</a>)' : '') + ' e, se preciso, envie a viatura.</div>'
+        : '';
     this.c.chip.className = 'chip ' + a.status;
     this.c.chip.textContent = G.NOMES_STATUS[a.status] + (a.vtr && a.status !== 'novo' && a.status !== 'recebido' ? ' · ' + a.vtr : '');
-    this.c.sub.textContent = 'Acionado às ' + G.hora(a.criado) + ' (' + G.haQuanto(a.criado, agora) + ') · por ' + (a.origem === 'sacudir' ? 'sacudir o celular' : 'botão SOS');
+    this.c.sub.textContent = 'Acionado às ' + G.hora(a.criado) + ' (' + G.haQuanto(a.criado, agora) + ') · por ' + (a.teste ? 'botão “Fazer um teste”' : a.origem === 'sacudir' ? 'sacudir o celular' : 'botão SOS') +
+      (a.dadosApagados ? ' · áudio e trajeto já apagados (LGPD)' : '');
     var p = this.trilha[this.trilha.length - 1];
     if (p) {
       var primeira = !this.mapa.centrou;
@@ -491,7 +498,8 @@
       if (iv) G.imgProtegida(iv, 'foto/' + v.id + '/vitima', op.token);
       this.c.dados.innerHTML = [
         ['Nome', v.nome], ['Telefone', v.telefone ? '<a href="tel:' + G.esc(v.telefone) + '">' + G.esc(v.telefone) + '</a>' : '—', 1],
-        ['Endereço', v.endereco], ['Bairro', v.bairro], ['Medida protetiva nº', v.medida || '—'], ['Agressor', v.agressorNome || '—']
+        ['Endereço', v.endereco], ['Bairro', v.bairro], ['Medida protetiva nº', v.medida || '—'], ['Agressor', v.agressorNome || '—'],
+        ['Contatos de confiança', G.htmlContatos(v.contatos), 1], ['Cadastro', G.esc(G.NOMES_SITUACAO[v.situacao] || '—'), 1]
       ].map(function (l) { return '<tr><td>' + l[0] + '</td><td>' + (l[2] ? l[1] : G.esc(l[1] || '—')) + '</td></tr>'; }).join('');
     }
     this.player.atualizar(d.audios || []);
@@ -500,7 +508,8 @@
     if (chave !== this.chaveAcoes) {
       this.chaveAcoes = chave;
       var b = '';
-      if (a.status === 'encerrado') b = '<p>Atendimento encerrado às ' + G.hora(a.encerrado) + '.</p><button class="btn sec" data-b="fechar">Fechar</button>';
+      if (a.status === 'encerrado') b = '<p>' + (a.teste ? 'Teste conferido às ' : 'Atendimento encerrado às ') + G.hora(a.encerrado) + '.</p><button class="btn sec" data-b="fechar">Fechar</button>';
+      else if (a.teste) b = op.papel === 'base' ? '<p class="aviso">É só um teste: não envie viatura.</p><button class="btn verde" data-b="conferido">✅ Teste conferido — encerrar</button>' : '';
       else if (op.papel === 'base') {
         var opcoes = (d.viaturas || []).map(function (x) {
           return x.emServico === false ? '<option disabled value="">⚪ ' + G.esc(x.nome) + ' — de folga</option>'
@@ -520,14 +529,16 @@
       if (q('enviar')) q('enviar').onclick = function () {
         var vtr = q('vtrsel').value === '__outra' ? q('vtrtxt').value : q('vtrsel').value;
         if (!vtr) { alert('Escolha a viatura.'); return; }
+        if (a.naoAprovado && !confirm('Este cadastro ainda NÃO foi aprovado. Enviar a viatura ' + vtr + ' mesmo assim?')) return;
         self.status('despachado', vtr);
       };
       if (q('encerrar')) q('encerrar').onclick = function () { if (confirm('Encerrar este atendimento?')) self.status('encerrado'); };
+      if (q('conferido')) q('conferido').onclick = function () { self.status('encerrado'); };
       if (q('cheguei')) q('cheguei').onclick = function () { self.status('no_local'); };
       if (q('fechar')) q('fechar').onclick = function () { op.onFechar && op.onFechar(); };
     }
     this.c.hist.innerHTML = (a.historico || []).map(function (x) {
-      return G.hora(x.t) + ' — ' + G.NOMES_STATUS[x.status] + (x.vtr ? ' (' + G.esc(x.vtr) + ')' : '') + ' · por ' + G.esc(x.por);
+      return G.hora(x.t) + ' — ' + G.NOMES_STATUS[x.status] + (x.vtr ? ' (' + G.esc(x.vtr) + ')' : '') + ' · por ' + G.esc(x.por) + (x.quem ? ' · ' + G.esc(x.quem) : '');
     }).join('<br>');
     // a base marca "recebido" ao abrir
     if (op.papel === 'base' && a.status === 'novo' && !this.marcou) { this.marcou = true; this.status('recebido'); }
@@ -537,5 +548,183 @@
     G.api('alerta/' + this.aid + '/status', { token: this.op.token, corpo: { status: st, vtr: vtr } }).then(function () {
       self.chaveAcoes = null; self.puxar(); self.op.onMudou && self.op.onMudou();
     }).catch(function (e) { alert('Não foi possível: ' + ((e && e.erro) || 'sem internet')); });
+  };
+
+  // ---- janela simples (por cima da tela) ----
+  G.janela = function (html) {
+    var ov = document.createElement('div');
+    ov.className = 'ov on'; ov.innerHTML = '<div class="md" style="text-align:left;max-height:90vh;overflow:auto">' + html + '</div>';
+    document.body.appendChild(ov);
+    return { el: ov.firstChild, fechar: function () { if (ov.parentNode) ov.parentNode.removeChild(ov); } };
+  };
+
+  // ---- login individual (matrícula + senha) da base e da viatura ----
+  // op: {papel:'base'|'viatura', aoEntrar(sessao)}
+  G.Login = function (el, op) {
+    var viat = op.papel === 'viatura';
+    el.innerHTML = '<div style="max-width:380px;margin:24px auto"><h2>' + (viat ? 'Entrar na viatura' : 'Entrar na Base') + '</h2>' +
+      '<p class="aviso">Acesso restrito à Guarda Municipal. Use a sua matrícula e a sua senha pessoal (o administrador entrega a primeira senha).</p>' +
+      '<label class="campo" for="lgMat">Matrícula</label><input class="ent" id="lgMat" autocomplete="username" autocapitalize="characters" value="' + G.esc(G.ler('gv5_matricula') || '') + '">' +
+      '<label class="campo" for="lgSenha">Senha</label><input class="ent" id="lgSenha" type="password" autocomplete="current-password">' +
+      (viat ? '<label class="campo" for="lgVtr">Identificação da viatura</label><input class="ent" id="lgVtr" placeholder="VTR 01" value="' + G.esc(G.ler('gv5_vtr_nome') || 'VTR 01') + '">' : '') +
+      '<p class="erro" id="lgErro"></p><button class="btn" id="lgEntrar">Entrar</button>' +
+      '<p class="aviso" style="margin-top:14px">Esqueceu a senha? Peça ao administrador para gerar uma nova.</p></div>';
+    var ir = function () {
+      G.ativarAlarme();
+      var mat = G.$('lgMat').value.trim();
+      G.gravar('gv5_matricula', mat);
+      var corpo = { papel: op.papel, matricula: mat, senha: G.$('lgSenha').value };
+      if (viat) { corpo.vtr = G.$('lgVtr').value.trim(); G.gravar('gv5_vtr_nome', corpo.vtr); }
+      var b = G.$('lgEntrar'); b.disabled = true; G.$('lgErro').textContent = '';
+      G.api('entrar', { corpo: corpo }).then(function (r) {
+        G.gravar('gv5_servico_' + op.papel, null);
+        if (r.trocarSenha) G.TrocarSenha(el, { sessao: r, primeira: true, aoTrocar: op.aoEntrar });
+        else op.aoEntrar(r);
+      }).catch(function (e) { b.disabled = false; G.$('lgErro').textContent = (e && e.erro) || 'Sem internet.'; });
+    };
+    G.$('lgEntrar').onclick = ir;
+    G.$('lgSenha').onkeydown = function (e) { if (e.key === 'Enter') ir(); };
+  };
+  // op: {sessao, primeira:bool, aoTrocar(novaSessao), aoCancelar}
+  G.TrocarSenha = function (el, op) {
+    el.innerHTML = '<div style="max-width:380px;margin:24px auto"><h2>🔑 ' + (op.primeira ? 'Crie a sua senha pessoal' : 'Trocar a minha senha') + '</h2>' +
+      (op.primeira ? '<p class="aviso">Olá, <b>' + G.esc(op.sessao.nome || '') + '</b>. A senha que o administrador entregou vale só para o primeiro acesso. Crie agora uma senha que só você sabe (pelo menos 6 caracteres).</p>'
+        : '<label class="campo" for="tsAtual">Senha atual</label><input class="ent" id="tsAtual" type="password" autocomplete="current-password">') +
+      '<label class="campo" for="tsNova">Nova senha</label><input class="ent" id="tsNova" type="password" autocomplete="new-password">' +
+      '<label class="campo" for="tsNova2">Repita a nova senha</label><input class="ent" id="tsNova2" type="password" autocomplete="new-password">' +
+      '<p class="erro" id="tsErro"></p><button class="btn" id="tsSalvar">Salvar nova senha</button>' +
+      (op.aoCancelar ? '<button class="btn sec" id="tsCancelar">Cancelar</button>' : '') + '</div>';
+    if (G.$('tsCancelar')) G.$('tsCancelar').onclick = op.aoCancelar;
+    G.$('tsSalvar').onclick = function () {
+      var nova = G.$('tsNova').value, err = G.$('tsErro');
+      if (nova.length < 6) { err.textContent = 'A senha precisa ter pelo menos 6 caracteres.'; return; }
+      if (nova !== G.$('tsNova2').value) { err.textContent = 'As duas senhas não são iguais.'; return; }
+      var corpo = { nova: nova }; if (G.$('tsAtual')) corpo.atual = G.$('tsAtual').value;
+      var b = this; b.disabled = true; err.textContent = '';
+      G.api('guarda/senha', { token: op.sessao.token, corpo: corpo }).then(function (r) { op.aoTrocar(r); })
+        .catch(function (e) { b.disabled = false; err.textContent = (e && e.erro) || 'Sem internet.'; });
+    };
+  };
+
+  // ---- vigia da conexão (base e viatura) ----
+  // Mais de ~10 s sem resposta do servidor: faixa vermelha piscando + alarme. Voltou: faixa verde.
+  // op: {comSom: function () { return true se deve tocar }}
+  G.Vigia = function (op) {
+    var self = this;
+    this.op = op || {}; this.ultimaOk = Date.now(); this.caiu = false; this.limite = (window.LIMITE_SEM_CONEXAO_S || 10) * 1000;
+    var el = this.el = document.createElement('div');
+    el.className = 'faixa-net'; el.setAttribute('role', 'alert');
+    document.body.appendChild(el);
+    this.timer = setInterval(function () { self.conferir(); }, 1000);
+  };
+  G.Vigia.prototype.ok = function () {
+    this.ultimaOk = Date.now();
+    if (this.caiu) {
+      this.caiu = false; clearInterval(this.som); this.som = null;
+      if (G.reconferirSistema) G.reconferirSistema();
+      var el = this.el;
+      el.className = 'faixa-net voltou on';
+      el.innerHTML = '✅ CONEXÃO RESTABELECIDA — o sistema voltou a funcionar';
+      clearTimeout(this.tVolta); this.tVolta = setTimeout(function () { el.className = 'faixa-net'; }, 8000);
+    }
+  };
+  G.Vigia.prototype.conferir = function () {
+    if (this.caiu || Date.now() - this.ultimaOk < this.limite) return;
+    this.caiu = true; clearTimeout(this.tVolta);
+    if (G.reconferirSistema) G.reconferirSistema();
+    this.el.className = 'faixa-net caiu on';
+    this.el.innerHTML = '<b>⚠️ SEM CONEXÃO COM O SISTEMA — use o rádio/telefone</b><span>Sem resposta do servidor desde ' + G.hora(this.ultimaOk) + '. Ocorrências novas podem não aparecer aqui. Continue tentando reconectar…</span>';
+    var self = this;
+    var tocar = function () { if (self.op.comSom && !self.op.comSom()) return; bip(440, 0.5); setTimeout(function () { bip(330, 0.6); }, 550); if (navigator.vibrate) navigator.vibrate([500, 200, 500]); };
+    tocar(); this.som = setInterval(tocar, 4000);
+  };
+  G.Vigia.prototype.parar = function () { clearInterval(this.timer); clearInterval(this.som); if (this.el.parentNode) this.el.parentNode.removeChild(this.el); };
+
+  // ---- estado do sistema (/api/saude) ----
+  G.estadoSistema = function (el) {
+    if (!el) return;
+    var puxar = function () {
+      G.api('saude', { timeout: 10000 }).then(function (r) { desenhar(r); }, function (e) { desenhar(e && e.blobs ? e : null); });
+    };
+    var desenhar = function (r) {
+      if (!el.isConnected) { clearInterval(t); return; }
+      var lin = function (ok, txt) { return '<div>' + (ok ? '✅' : '❌') + ' ' + txt + '</div>'; };
+      el.innerHTML = !r ? '<div class="ruim-t"><b>❌ Servidor fora do ar ou sem internet</b></div><div class="aviso">Use o rádio/telefone até voltar.</div>'
+        : lin(r.funcoes === 'ok', 'Servidor (funções)') + lin(r.blobs === 'ok', 'Banco de dados (Blobs)') + lin(r.notificacoes === 'configuradas', 'Notificações ' + (r.notificacoes === 'configuradas' ? 'configuradas' : 'SEM chaves')) +
+          '<div class="aviso">Conferido às ' + G.hora(Date.now()) + ' · resposta em ' + r.ms + ' ms · versão ' + r.versao + '</div>';
+    };
+    puxar();
+    var t = setInterval(puxar, 60000);
+    G.reconferirSistema = puxar; // o vigia da conexão chama na hora que cai ou volta
+  };
+
+  // ---- cadastros de vítimas: aprovar / recusar / desativar (base e administrador) ----
+  // op: {token, aoMudar()}
+  G.PainelVitimas = function (el, op) {
+    this.el = el; this.op = op; this.filtro = 'pendente'; this.itens = [];
+    this.puxar();
+  };
+  G.PainelVitimas.prototype.puxar = function () {
+    var self = this;
+    G.api('vitimas', { token: this.op.token }).then(function (r) { self.itens = r.itens; self.desenhar(); })
+      .catch(function (e) { self.el.innerHTML = '<p class="erro">' + G.esc((e && e.erro) || 'Sem internet.') + '</p>'; });
+  };
+  G.PainelVitimas.prototype.desenhar = function () {
+    var self = this, op = this.op;
+    var cont = { pendente: 0, aprovada: 0, recusada: 0, desativada: 0 };
+    this.itens.forEach(function (v) { cont[v.situacao] = (cont[v.situacao] || 0) + 1; });
+    var abas = [['pendente', '⏳ Aguardando'], ['aprovada', '✅ Aprovadas'], ['desativada', '⛔ Desativadas'], ['recusada', '✖ Recusadas']];
+    var lista = this.itens.filter(function (v) { return v.situacao === self.filtro; });
+    this.el.innerHTML = '<div class="abas">' + abas.map(function (a) { return '<button class="aba' + (self.filtro === a[0] ? ' sel' : '') + '" data-f="' + a[0] + '">' + a[1] + ' (' + cont[a[0]] + ')</button>'; }).join('') + '</div>' +
+      (lista.length ? lista.map(function (v) {
+        var c = v.consentimento;
+        var botoes = v.situacao === 'pendente' ? '<button class="btn verde peq" data-a="aprovar">✅ Aprovar cadastro</button><button class="btn sec peq" data-a="recusar">✖ Recusar</button>'
+          : v.situacao === 'aprovada' ? '<button class="btn sec peq" data-a="desativar">⛔ Desativar (ex.: fim da medida protetiva)</button>'
+          : v.situacao === 'desativada' ? '<button class="btn peq" data-a="reativar">↩️ Reativar</button>'
+          : '<button class="btn verde peq" data-a="aprovar">✅ Aprovar mesmo assim</button>';
+        return '<div class="card vit-card" data-id="' + v.id + '"><div class="vit-topo"><div class="vit-fotos">' +
+          (v.temFotoVitima ? '<figure><img data-f="vitima" alt="Foto da vítima"><figcaption>Vítima</figcaption></figure>' : '') +
+          (v.temFotoAgressor ? '<figure><img data-f="agressor" alt="Foto do agressor"><figcaption>Agressor</figcaption></figure>' : '') +
+          '</div><div style="flex:1;min-width:200px"><h3>' + G.esc(v.nome) + ' <span class="chip">' + G.esc(G.NOMES_SITUACAO[v.situacao]) + '</span></h3>' +
+          '<table class="dados">' + [
+            ['Telefone', v.telefone ? '<a href="tel:' + G.esc(v.telefone) + '">' + G.esc(v.telefone) + '</a>' : '—'],
+            ['Endereço', G.esc((v.endereco || '—') + (v.bairro ? ' – ' + v.bairro : ''))],
+            ['Agressor', G.esc(v.agressorNome || '—')], ['Medida protetiva nº', G.esc(v.medida || '—')],
+            ['Contatos de confiança', G.htmlContatos(v.contatos)],
+            ['Cadastrada em', G.data(v.criado)],
+            ['Termo aceito', c ? 'versão ' + G.esc(c.versao) + ' em ' + G.data(c.aceitoEm) : '<span class="ruim-t">sem registro (cadastro antigo)</span>'],
+            v.aprovadoEm ? ['Aprovado', G.data(v.aprovadoEm) + (v.aprovadoPor ? ' por ' + G.esc(v.aprovadoPor.nome || '') + (v.aprovadoPor.matricula ? ' (' + G.esc(v.aprovadoPor.matricula) + ')' : '') : '')] : null,
+            v.motivo ? ['Motivo', G.esc(v.motivo)] : null
+          ].filter(Boolean).map(function (l) { return '<tr><td>' + l[0] + '</td><td>' + l[1] + '</td></tr>'; }).join('') + '</table></div></div>' +
+          '<div class="linha" style="flex-wrap:wrap">' + botoes + '</div><p class="erro" data-e></p></div>';
+      }).join('') : '<div class="vazio">Nenhum cadastro aqui.</div>');
+    [].forEach.call(this.el.querySelectorAll('.aba'), function (b) { b.onclick = function () { self.filtro = b.getAttribute('data-f'); self.desenhar(); }; });
+    [].forEach.call(this.el.querySelectorAll('.vit-card'), function (card) {
+      var id = card.getAttribute('data-id');
+      [].forEach.call(card.querySelectorAll('img[data-f]'), function (img) { G.imgProtegida(img, 'foto/' + id + '/' + img.getAttribute('data-f'), op.token); });
+      [].forEach.call(card.querySelectorAll('[data-a]'), function (b) {
+        b.onclick = function () {
+          var acao = b.getAttribute('data-a'), corpo = {};
+          if (acao === 'recusar' || acao === 'desativar') {
+            var m = window.prompt(acao === 'recusar' ? 'Motivo da recusa (a vítima não vê o texto):' : 'Motivo da desativação (ex.: medida protetiva encerrada):', '');
+            if (m === null) return; corpo.motivo = m;
+          } else if (acao === 'aprovar' && !confirm('Aprovar o cadastro de ' + card.querySelector('h3').firstChild.textContent.trim() + '? Confira os dados e as fotos antes.')) return;
+          b.disabled = true;
+          G.api('vitimas/' + id + '/' + acao, { token: op.token, corpo: corpo }).then(function () { self.puxar(); if (op.aoMudar) op.aoMudar(); })
+            .catch(function (e) { b.disabled = false; card.querySelector('[data-e]').textContent = (e && e.erro) || 'Sem internet.'; });
+        };
+      });
+    });
+  };
+  // ---- termo de consentimento (LGPD) — o texto usa ORGAO_RESPONSAVEL e CONTATO_PRIVACIDADE do config.js ----
+  G.termoHtml = function () {
+    var org = G.esc(window.ORGAO_RESPONSAVEL || 'Guarda Municipal'), dias = window.DIAS_GUARDA_AUDIO || 90;
+    return '<div class="termo-texto"><p><b>Versão ' + G.esc(window.TERMO_VERSAO || '1.0') + '.</b> Ao se cadastrar, você autoriza a <b>' + org + '</b> a usar seus dados <b>somente</b> para o seu atendimento de proteção.</p><ul>' +
+      '<li><b>Dados coletados:</b> nome, telefone, endereço e bairro, fotos (sua e do agressor), nome do agressor, número da medida protetiva e contatos de confiança. <b>Durante um alerta:</b> sua localização (GPS) e o áudio do microfone.</li>' +
+      '<li><b>Para quê:</b> para a Guarda Municipal localizar você e atender numa emergência.</li>' +
+      '<li><b>Quem vê:</b> só a Guarda Municipal (a central/base e a viatura enviada). Cada acesso fica registrado. Os dados não são vendidos nem passados a outras pessoas, a não ser quando a lei obrigar (por exemplo, pedido da Justiça).</li>' +
+      '<li><b>Por quanto tempo:</b> o cadastro fica guardado enquanto você usar o serviço. O áudio e o trajeto de cada alerta são apagados automaticamente <b>' + dias + ' dias</b> depois que o atendimento termina. Cadastros desativados são apagados depois de 180 dias.</li>' +
+      '<li><b>Como pedir a exclusão:</b> a qualquer momento, no botão <b>“Apagar meus dados”</b> do aplicativo, ou ' + G.esc(window.CONTATO_PRIVACIDADE || 'na Guarda Municipal') + '.</li></ul>' +
+      '<p><a href="/privacidade/" target="_blank" rel="noopener">Ler a política de privacidade completa</a></p></div>';
   };
 })();

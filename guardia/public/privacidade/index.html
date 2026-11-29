@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Política de Privacidade – Guardiã</title>
+<meta name="theme-color" content="#5b2a86">
+<link rel="icon" href="/icones/icone-192.png">
+<link rel="stylesheet" href="/comum.css">
+<style>
+.doc h2{margin-top:20px;font-size:17px;color:var(--r)}
+.doc p,.doc li{font-size:14.5px;line-height:1.6;color:#2f2539}
+.doc ul{margin:6px 0 10px 20px}
+.doc li{margin-bottom:5px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topo"><div><h1>🔒 Política de Privacidade</h1><p>Guardiã Maria da Penha · Serrana-SP</p></div></header>
+  <main class="doc">
+    <p><b>Responsável pelos dados (controlador):</b> <span class="org"></span>.</p>
+    <p>Esta política explica, em linguagem simples, como o aplicativo <b>Guardiã Maria da Penha</b> usa os dados das mulheres atendidas, seguindo a Lei Geral de Proteção de Dados (Lei nº 13.709/2018 – LGPD) e a Lei Maria da Penha (Lei nº 11.340/2006). Versão do termo de consentimento em vigor: <b class="versao"></b>.</p>
+
+    <h2>1. Quais dados coletamos</h2>
+    <ul>
+      <li><b>No cadastro:</b> nome, telefone, endereço e bairro, foto da atendida (opcional), nome e foto do agressor, número da medida protetiva (opcional) e até 3 contatos de confiança (nome e telefone).</li>
+      <li><b>Durante um alerta (SOS ou teste):</b> a localização do celular (GPS) e, no SOS, o áudio do microfone, em trechos de cerca de 10 segundos.</li>
+      <li><b>Do aparelho:</b> um identificador do celular e a inscrição para receber notificações.</li>
+      <li><b>Dos guardas:</b> nome, matrícula, perfil (base ou viatura), horários de acesso e as ações feitas no sistema.</li>
+    </ul>
+
+    <h2>2. Para que usamos</h2>
+    <p>Só para o <b>atendimento de proteção pela Guarda Municipal</b>: localizar a atendida, enviar a viatura, reconhecer o agressor e registrar o atendimento. Os dados não são usados para propaganda e não são vendidos.</p>
+
+    <h2>3. Base legal</h2>
+    <p>Consentimento da titular (art. 7º, I e art. 11, I da LGPD), proteção da vida e da integridade física (art. 7º, VII e art. 11, II, “e”) e execução de políticas públicas pela administração pública (art. 7º, III e art. 23).</p>
+
+    <h2>4. Quem pode ver</h2>
+    <ul>
+      <li><b>Só a Guarda Municipal</b>: a central (base), que vê os cadastros e os alertas, e a viatura enviada para a ocorrência, que vê apenas os dados daquela ocorrência.</li>
+      <li>Cada guarda tem login e senha pessoais. <b>Todo acesso fica registrado</b> (quem abriu a ocorrência, quem ouviu o áudio, quem aprovou o cadastro e quando).</li>
+      <li>Os dados só são passados a outros órgãos quando a lei obrigar (por exemplo, ordem judicial, Polícia Civil ou Ministério Público no caso concreto).</li>
+    </ul>
+
+    <h2>5. Por quanto tempo guardamos</h2>
+    <ul>
+      <li><b>Cadastro:</b> enquanto a atendida usar o serviço. Cadastros desativados (por exemplo, quando a medida protetiva termina) são apagados depois de 180 dias; cadastros recusados, depois de 30 dias.</li>
+      <li><b>Áudio e trajeto (posições) de cada alerta:</b> apagados automaticamente <b><span class="dias"></span> dias</b> depois que o atendimento é encerrado. Nos alertas de teste, depois de 7 dias.</li>
+      <li><b>Registro da ocorrência</b> (data, hora, situação, viatura) e <b>registro de auditoria:</b> guardados por até 5 anos, para prestação de contas.</li>
+    </ul>
+
+    <h2>6. Seus direitos e como pedir a exclusão</h2>
+    <ul>
+      <li>Ver e corrigir seus dados a qualquer momento em <b>“Meu cadastro”</b>, no aplicativo.</li>
+      <li><b>Apagar seus dados</b> a qualquer momento no botão <b>“Apagar meus dados”</b>, no aplicativo. Isso apaga o cadastro, as fotos, os contatos, o áudio e as localizações. Fica só o registro de que houve uma ocorrência, sem os seus dados.</li>
+      <li>Retirar o consentimento, pedir informações ou fazer reclamações <span class="contato"></span>. Também é possível reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</li>
+    </ul>
+
+    <h2>7. Segurança</h2>
+    <p>Os dados ficam em servidor protegido, com conexão criptografada (HTTPS). Fotos, áudio e localização só são entregues a quem tem login válido. As senhas dos guardas são guardadas apenas como “hash” (de um jeito que nem o sistema consegue ler a senha). O acesso de um guarda desativado deixa de funcionar na hora.</p>
+
+    <h2>8. Emergência</h2>
+    <p>O aplicativo depende de internet e do celular ligado. <b>Em emergência, ligue sempre 153 (Guarda Municipal) ou 190 (Polícia Militar).</b> A Central de Atendimento à Mulher é o <b>180</b>.</p>
+
+    <p class="aviso" style="margin-top:20px">Dúvidas: <span class="org"></span>.</p>
+    <a class="btn sec" href="/">Voltar ao início</a>
+  </main>
+</div>
+<script src="/config.js"></script>
+<script>
+  [].forEach.call(document.querySelectorAll('.org'), function (e) { e.textContent = window.ORGAO_RESPONSAVEL; });
+  [].forEach.call(document.querySelectorAll('.versao'), function (e) { e.textContent = window.TERMO_VERSAO; });
+  [].forEach.call(document.querySelectorAll('.dias'), function (e) { e.textContent = window.DIAS_GUARDA_AUDIO; });
+  [].forEach.call(document.querySelectorAll('.contato'), function (e) { e.textContent = window.CONTATO_PRIVACIDADE; });
+</script>
+</body>
+</html>

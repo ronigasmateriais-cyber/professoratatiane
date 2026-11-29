@@ -1,9 +1,9 @@
-// Guardiã v4 — service worker: guarda as telas para abrir mesmo com internet fraca
+// Guardiã v5 — service worker: guarda as telas para abrir mesmo com internet fraca
 // e mostra as notificações (Web Push) mesmo com o app fechado e a tela apagada.
 // A API (/api/) nunca é guardada em cache.
-var CACHE = 'guardia-v4-2';
+var CACHE = 'guardia-v5-1';
 var BASICO = ['/', '/comum.css', '/comum.js', '/config.js', '/vitima/', '/vitima/vitima.js', '/vitima/vitima.css',
-  '/base/', '/base/base.js', '/viatura/', '/viatura/viatura.js', '/icones/icone-192.png'];
+  '/base/', '/base/base.js', '/viatura/', '/viatura/viatura.js', '/icones/icone-192.png', '/privacidade/', '/tutorial/'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(BASICO); }).catch(function () {}));
   self.skipWaiting();
@@ -59,7 +59,7 @@ self.addEventListener('notificationclick', function (e) {
     for (var i = 0; i < cs.length; i++) {
       var c = cs[i], u = new URL(c.url);
       if (u.origin === destino.origin && u.pathname.indexOf(pasta) === 0) {
-        c.postMessage({ tipo: 'abrir-alerta', id: dados.id || '' });
+        c.postMessage({ tipo: dados.tipo === 'cadastro' ? 'abrir-cadastros' : 'abrir-alerta', id: dados.id || '' });
         return c.focus ? c.focus() : c;
       }
     }

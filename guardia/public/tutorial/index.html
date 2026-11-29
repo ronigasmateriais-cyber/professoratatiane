@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tutorial – Guardiã Maria da Penha</title>
+<meta name="description" content="Como usar a Guardiã Maria da Penha: administrador, base, viatura e vítima.">
+<meta name="theme-color" content="#5b2a86">
+<link rel="icon" href="/icones/icone-192.png">
+<link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
+<link rel="stylesheet" href="/comum.css">
+<style>
+html{scroll-behavior:smooth}
+.tut{font-size:16px;line-height:1.6;color:#2a2033}
+.tut h2{font-size:20px;color:var(--r);margin:30px 0 10px;padding-top:12px;border-top:2px solid var(--borda);scroll-margin-top:10px}
+.tut h3{font-size:17px;margin:18px 0 6px;color:#3b2f47}
+.tut p{margin:8px 0}
+.tut ol,.tut ul{margin:6px 0 10px 22px}
+.tut li{margin:6px 0;padding-left:2px}
+.tut li::marker{color:var(--r);font-weight:800}
+.tut a{color:var(--r2);word-break:break-word}
+.tut code{background:#f3eafb;padding:1px 5px;border-radius:5px;font-size:14px}
+.tut .destaque{background:#fff0f1;border-left:5px solid var(--v);border-radius:10px;padding:12px 14px;margin:12px 0;font-size:15px}
+.tut hr{border:0;border-top:2px solid var(--borda);margin:26px 0 12px}
+.indice{background:var(--l);border-radius:14px;padding:14px 16px;margin:12px 0 4px}
+.indice h2{border:0;margin:0 0 6px;padding:0;font-size:16px;color:#3b2f47}
+.indice ol{margin:0 0 0 20px}
+.indice a{font-weight:600;text-decoration:none;color:var(--r)}
+.checklist{list-style:none;margin-left:0 !important}
+.checklist li{background:#fff;border:1.5px solid var(--borda);border-radius:12px;padding:10px 12px}
+.checklist label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.checklist input{width:22px;height:22px;flex:none;margin-top:2px}
+.topo-link{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));background:var(--r);color:#fff;border-radius:50%;width:46px;height:46px;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:22px;box-shadow:0 3px 10px #0004}
+@media print{.topo-link{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topo" id="topo"><div><h1>📘 Tutorial da Guardiã</h1><p>Maria da Penha · Guarda Municipal de Serrana-SP</p></div></header>
+  <main class="tut">
+<nav class="indice" aria-label="Índice"><h2>Índice</h2><ol><li><a href="#admin">(a) Administrador: entrar e cadastrar os guardas</a></li><li><a href="#base">(b) Guarda da base: instalar, entrar e trabalhar</a></li><li><a href="#viatura">(c) Guarda da viatura: instalar, entrar e trabalhar</a></li><li><a href="#vitima">(d) Vítima: instalar, fazer o cadastro e esperar a aprovação</a></li><li><a href="#aprovar">(e) Base: aprovar o cadastro da vítima</a></li><li><a href="#sos">(f) O que acontece num SOS, passo a passo</a></li><li><a href="#cair">(g) Se o sistema cair</a></li><li><a href="#checklist">(h) Checklist do teste com celulares reais (antes do piloto)</a></li><li><a href="#loja">(i) O que falta para virar aplicativo de loja</a></li></ol></nav>
+<p>Endereço do sistema: <b><a href="https://guardia-maria-da-penha.netlify.app">guardia-maria-da-penha.netlify.app</a></b></p>
+<p>O sistema tem 4 telas:</p>
+<ul>
+<li><b>Vítima</b> (a mulher protegida): <a href="https://guardia-maria-da-penha.netlify.app/vitima/">guardia-maria-da-penha.netlify.app/vitima/</a>
+</li>
+<li><b>Base</b> (central da Guarda): <a href="https://guardia-maria-da-penha.netlify.app/base/">guardia-maria-da-penha.netlify.app/base/</a>
+</li>
+<li><b>Viatura</b>: <a href="https://guardia-maria-da-penha.netlify.app/viatura/">guardia-maria-da-penha.netlify.app/viatura/</a>
+</li>
+<li><b>Administrador</b>: <a href="https://guardia-maria-da-penha.netlify.app/admin/">guardia-maria-da-penha.netlify.app/admin/</a>
+</li></ul>
+<div class="destaque">Em qualquer emergência, o telefone continua valendo: <b>153</b> (Guarda Municipal), <b>190</b> (Polícia Militar) e <b>180</b> (Central de Atendimento à Mulher).</div>
+<h2 id="admin">(a) Administrador: entrar e cadastrar os guardas</h2>
+<p>O administrador é quem cuida dos acessos. Ele tem uma senha própria, que o Roni recebeu separado (ela não aparece neste tutorial).</p>
+<ol>
+<li>Abra <b><a href="https://guardia-maria-da-penha.netlify.app/admin/">guardia-maria-da-penha.netlify.app/admin/</a></b> (no computador ou no celular).
+</li>
+<li>Digite a <b>senha do administrador</b> e toque em <b>Entrar</b>. Se errar a senha 5 vezes, o sistema bloqueia por 15 minutos.
+</li>
+<li>Na aba <b>👮 Guardas</b>, preencha:
+<ul>
+<li><b>Nome completo</b> do guarda;
+</li>
+<li><b>Matrícula</b> (só letras e números);
+</li>
+<li><b>Perfil</b>: <b>Base</b> (quem fica na central) ou <b>Viatura</b> (quem sai na rua).
+</li></ul>
+</li>
+<li>Toque em <b>Cadastrar e gerar senha inicial</b>.
+</li>
+<li>Aparece uma <b>senha inicial de 6 números</b>. <b>Anote na hora</b>: ela aparece uma vez só. Entregue ao guarda pessoalmente (nunca por grupo de WhatsApp).
+</li>
+<li>Repita para cada guarda.
+</li>
+<li>Na lista <b>Guardas cadastrados</b> você pode:
+<ul>
+<li><b>⛔ Desativar</b>: o guarda perde o acesso <b>na hora</b>, em todos os celulares (use quando ele sair da Guarda ou perder o celular);
+</li>
+<li><b>↩️ Reativar</b>: devolve o acesso;
+</li>
+<li><b>🔑 Nova senha</b>: gera outra senha inicial quando o guarda esquecer a dele. A senha antiga deixa de valer na hora.
+</li></ul>
+</li>
+<li>As outras abas do administrador:
+<ul>
+<li><b>📝 Cadastros de vítimas</b>: aprovar, recusar, desativar e reativar cadastros (igual à base);
+</li>
+<li><b>📋 Histórico de ocorrências</b>: todas as ocorrências, com quem fez cada passo;
+</li>
+<li><b>🔎 Auditoria</b>: quem entrou, quem abriu cada ocorrência, quem ouviu o áudio, quem viu as fotos, quem aprovou cadastros, e quando;
+</li>
+<li><b>🩺 Sistema</b>: mostra se o servidor está funcionando e tem o botão para rodar o apagamento automático na hora.
+</li></ul>
+</li></ol>
+<h2 id="base">(b) Guarda da base: instalar, entrar e trabalhar</h2>
+<ol>
+<li>No celular (ou computador da central), abra <b><a href="https://guardia-maria-da-penha.netlify.app/base/">guardia-maria-da-penha.netlify.app/base/</a></b>
+</li>
+<li>Instale como aplicativo:
+<ul>
+<li><b>Android (Chrome)</b>: menu <b>⋮</b> → <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>);
+</li>
+<li><b>iPhone (Safari)</b>: botão <b>Compartilhar</b> (quadrado com seta) → <b>Adicionar à Tela de Início</b>. Depois abra <b>sempre pelo ícone novo</b> "Base GM".
+</li></ul>
+</li>
+<li>Abra o app e digite a <b>matrícula</b> e a <b>senha inicial</b> que o administrador entregou. Toque em <b>Entrar</b>.
+</li>
+<li>No primeiro acesso aparece <b>"Crie a sua senha pessoal"</b>. Digite uma senha nova (pelo menos 6 caracteres, nada fácil como 123456), repita e toque em <b>Salvar nova senha</b>. A partir daí, só você sabe a sua senha.
+</li>
+<li>Toque em <b>🔔 Ativar notificações</b> e, quando o celular perguntar, toque em <b>Permitir</b>. Depois toque em <b>Enviar um teste</b> para conferir que a notificação chega.
+</li>
+<li>Toque em <b>Ativar alarme</b> (o navegador só deixa tocar som depois de um toque) e deixe o volume alto.
+</li>
+<li>No topo existe o botão grande:
+<ul>
+<li><b>🟢 EM SERVIÇO — recebendo ocorrências</b>: este celular recebe as notificações e toca o alarme;
+</li>
+<li><b>⚪ DE FOLGA — sem notificações</b>: este celular não recebe nada.
+ Toque nele para trocar. <b>Ao terminar o plantão, deixe DE FOLGA.</b>
+</li></ul>
+</li>
+<li>A tela da base mostra: <b>Alertas ativos</b>, <b>Em serviço agora</b> (quem está trabalhando e se tem notificações), <b>Viaturas</b> e <b>Estado do sistema</b>.
+</li>
+<li>Para trocar a sua senha depois: botão <b>🔑 Senha</b> no topo.
+</li>
+<li>A sessão vale por 14 dias. Depois disso o app pede a senha de novo.
+</li></ol>
+<h2 id="viatura">(c) Guarda da viatura: instalar, entrar e trabalhar</h2>
+<ol>
+<li>No celular da viatura, abra <b><a href="https://guardia-maria-da-penha.netlify.app/viatura/">guardia-maria-da-penha.netlify.app/viatura/</a></b>
+</li>
+<li>Instale como aplicativo (igual à base: <b>⋮ → Instalar app</b> no Android; <b>Compartilhar → Adicionar à Tela de Início</b> no iPhone, e abra pelo ícone "Viatura GM").
+</li>
+<li>Digite a <b>matrícula</b>, a <b>senha</b> e a <b>identificação da viatura</b> (exemplo: <b>VTR 01</b>). Toque em <b>Entrar</b>.
+</li>
+<li>No primeiro acesso, crie a sua <b>senha pessoal</b> (igual à base).
+</li>
+<li>Toque em <b>🔔 Ativar notificações</b> → <b>Permitir</b> → <b>Enviar um teste</b>.
+</li>
+<li>Toque em <b>Ativar alarme</b> e libere a <b>localização</b> quando o celular pedir (a base vê a viatura no mapa).
+</li>
+<li>Use o botão <b>🟢 EM SERVIÇO / ⚪ DE FOLGA</b>. De folga, a viatura some da lista da base, não manda a posição e não recebe ocorrência.
+</li></ol>
+<h2 id="vitima">(d) Vítima: instalar, fazer o cadastro e esperar a aprovação</h2>
+<ol>
+<li>A vítima abre <b><a href="https://guardia-maria-da-penha.netlify.app/vitima/">guardia-maria-da-penha.netlify.app/vitima/</a></b> no celular dela.
+</li>
+<li>Instale como aplicativo <b>antes</b> de se cadastrar:
+<ul>
+<li><b>iPhone</b>: abra no <b>Safari</b> → <b>Compartilhar</b> → <b>Adicionar à Tela de Início</b> → abra pelo ícone <b>Guardiã</b>. (No iPhone, as notificações só funcionam pelo ícone.)
+</li>
+<li><b>Android</b>: no Chrome, menu <b>⋮</b> → <b>Instalar app</b>.
+</li></ul>
+</li>
+<li>Preencha o cadastro: nome, telefone, endereço, bairro, foto dela (opcional), nome e foto do agressor, número da medida protetiva e até <b>3 contatos de confiança</b> (pessoas que podem receber um SMS dela).
+</li>
+<li>Leia o <b>termo de consentimento</b> (quais dados, para quê, quem vê, por quanto tempo e como apagar) e marque <b>"Li e concordo"</b>. Sem marcar, o cadastro não é enviado.
+</li>
+<li>Toque em <b>Salvar cadastro</b> e depois em <b>Liberar agora</b> (localização, microfone e, no iPhone, sensor de movimento). Toque em <b>Permitir</b> em cada pergunta.
+</li>
+<li>Toque em <b>🔔 Ativar notificações</b> → <b>Permitir</b>.
+</li>
+<li>A tela mostra <b>"Cadastro aguardando aprovação da Guarda — em emergência ligue 153"</b>, com um botão grande <b>LIGAR 153</b>. Até a aprovação, <b>em perigo ela deve ligar 153</b>.
+</li>
+<li>Quando a Guarda aprovar, chega a notificação <b>"✅ Cadastro aprovado"</b> e o botão <b>SOS</b> passa a funcionar normalmente.
+</li>
+<li>Em emergência (depois de aprovada):
+<ul>
+<li><b>segure o botão SOS por 2 segundos</b>, ou
+</li>
+<li><b>sacuda o celular forte 3 vezes</b> (aparece uma contagem de 5 segundos para cancelar se foi engano);
+</li>
+<li>mantenha o app <b>aberto e a tela ligada</b>;
+</li>
+<li>se puder, <b>ligue também para o 153</b>.
+</li></ul>
+</li>
+<li><b>🧪 Fazer um teste</b>: de vez em quando (por exemplo, uma vez por semana), toque em <b>Fazer um teste</b>. A base recebe um aviso marcado como TESTE (nenhuma viatura sai) e a tela mostra se chegou e quando a base viu.
+</li>
+<li><b>🗑️ Apagar meus dados</b>: apaga o cadastro, as fotos, os contatos, o áudio e as localizações dela, da Guarda e do celular.
+</li>
+<li>No iPhone, ensine também o <b>SOS de Emergência do próprio iPhone</b>: apertar o botão lateral 5 vezes.
+</li></ol>
+<h2 id="aprovar">(e) Base: aprovar o cadastro da vítima</h2>
+<ol>
+<li>Quando uma vítima se cadastra, a base recebe a notificação <b>"📝 Novo cadastro aguardando aprovação"</b> e o botão laranja <b>"📝 Cadastros de vítimas — 1 aguardando aprovação"</b> aparece no topo da lista.
+</li>
+<li>Toque no botão. Aparecem os dados, as fotos, os contatos de confiança e a data em que ela aceitou o termo.
+</li>
+<li><b>Confira</b> os dados (de preferência com a medida protetiva ou o boletim em mãos e, se precisar, ligando para ela).
+</li>
+<li>Toque em <b>✅ Aprovar cadastro</b> e confirme. Ela recebe "Cadastro aprovado" no celular.
+</li>
+<li>Se não for um cadastro verdadeiro, toque em <b>✖ Recusar</b> e escreva o motivo (ela não vê o texto).
+</li>
+<li>Quando a medida protetiva terminar, vá na aba <b>✅ Aprovadas</b> e toque em <b>⛔ Desativar</b>. Para voltar, <b>↩️ Reativar</b> na aba Desativadas.
+</li>
+<li><b>SOS de quem ainda não foi aprovada</b>: o sistema <b>não descarta</b>. Ele aparece na base com a faixa preta e amarela <b>"⚠️ SOS de cadastro NÃO APROVADO"</b>. Pode ser uma emergência real: ligue para a vítima e, se for preciso, envie a viatura (o sistema pede confirmação).
+</li></ol>
+<h2 id="sos">(f) O que acontece num SOS, passo a passo</h2>
+<h3>Vítima</h3>
+<ol>
+<li>Segura o <b>SOS</b> por 2 segundos (ou sacode o celular 3 vezes).
+</li>
+<li>A tela fica vermelha: <b>"🆘 SOS ATIVO"</b>. O celular manda a localização a cada segundo e grava o áudio em trechos de 10 segundos.
+</li>
+<li>Ela vê o andamento: <b>"A BASE RECEBEU SEU ALERTA"</b> → <b>"VIATURA A CAMINHO (VTR 01)"</b> → <b>"A VIATURA CHEGOU"</b> → <b>"Atendimento encerrado"</b>. Também chegam notificações.
+</li>
+<li>Se o alerta <b>não chegar à base em 8 segundos</b> (sem internet ou sistema fora do ar), aparece a tela vermelha <b>"NÃO CONSEGUI AVISAR A BASE"</b> com:
+<ul>
+<li>o botão gigante <b>LIGAR 153</b>;
+</li>
+<li>o botão <b>"Mandar SMS com minha localização"</b> para os contatos de confiança: o celular abre a mensagem já escrita, com o link do Google Maps; ela só toca em <b>Enviar</b>.
+ O app continua tentando sozinho e avisa <b>"Agora a base RECEBEU o seu alerta"</b> quando conseguir.
+</li></ul>
+</li>
+<li>Se foi engano: <b>"Foi engano — cancelar alerta"</b>.
+</li></ol>
+<h3>Base</h3>
+<ol>
+<li>Toca o <b>alarme</b> e chega a notificação <b>"🆘 SOS – nome – bairro"</b> (mesmo com o app fechado, se estiver EM SERVIÇO).
+</li>
+<li>O alerta aparece <b>piscando</b> na lista. Toque nele: abre o mapa ao vivo, a precisão do GPS, as fotos, os dados, os contatos de confiança e o áudio.
+</li>
+<li>Ao abrir, a vítima vê "A base recebeu".
+</li>
+<li>Em <b>Enviar viatura</b>, escolha uma viatura <b>em serviço</b> e toque em <b>🚓 Enviar viatura</b>.
+</li>
+<li>Acompanhe no mapa. Quando terminar, toque em <b>✅ Encerrar atendimento</b>.
+</li>
+<li>Alertas de <b>TESTE</b> aparecem com listras cinzas e <b>"🧪 TESTE — não enviar viatura"</b>. Abra e toque em <b>✅ Teste conferido — encerrar</b>.
+</li></ol>
+<h3>Viatura</h3>
+<ol>
+<li>Toca o alarme e chega a notificação <b>"🚨 OCORRÊNCIA – nome – bairro"</b>.
+</li>
+<li>A ocorrência abre sozinha com mapa, fotos (vítima e agressor), dados e áudio. Toque em <b>"Ciente — parar alarme"</b>.
+</li>
+<li>Toque em <b>🗺️ Google Maps</b> ou <b>🚗 Waze</b> para ir até a vítima.
+</li>
+<li>Ao chegar: <b>📍 Cheguei no local</b>. Ao terminar: <b>✅ Encerrar atendimento</b>.
+</li></ol>
+<h2 id="cair">(g) Se o sistema cair</h2>
+<ol>
+<li><b>Na base e na viatura</b>: se o celular ficar mais de 10 segundos sem falar com o servidor, aparece no topo uma <b>faixa vermelha piscando "SEM CONEXÃO COM O SISTEMA — use o rádio/telefone"</b> e toca um alarme. <b>Passe a trabalhar pelo rádio e pelo telefone 153.</b> Quando voltar, a faixa fica <b>verde</b>: "CONEXÃO RESTABELECIDA".
+</li>
+<li><b>Na vítima</b>: aparece a tela <b>"NÃO CONSEGUI AVISAR A BASE"</b> com o 153 e o SMS para os contatos (veja o item f).
+</li>
+<li><b>Confira o estado</b>: na base, o quadro <b>"Estado do sistema"</b> mostra se o servidor e o banco de dados estão funcionando. Também dá para abrir no navegador: <b><a href="https://guardia-maria-da-penha.netlify.app/api/saude">guardia-maria-da-penha.netlify.app/api/saude</a></b> — se aparecer <code>"ok":true</code>, está funcionando.
+</li>
+<li><b>Aviso por e-mail quando cair (recomendado, grátis)</b>: crie uma conta no <b>UptimeRobot</b> (uptimerobot.com) com o seu e-mail e:
+<ol>
+<li>toque em <b>Add New Monitor</b>;
+</li>
+<li>tipo <b>Keyword</b> (ou <b>HTTP(s)</b>);
+</li>
+<li>URL: <b><a href="https://guardia-maria-da-penha.netlify.app/api/saude">guardia-maria-da-penha.netlify.app/api/saude</a></b>;
+</li>
+<li>palavra-chave: <b>"ok":true</b> (alerta quando a palavra <b>não</b> existir);
+</li>
+<li>intervalo: <b>5 minutos</b>;
+</li>
+<li>em <b>Alert Contacts</b>, marque o seu e-mail.
+ Se o sistema cair, o UptimeRobot manda e-mail para você.
+</li></ol>
+</li>
+<li>Se cair de verdade: abra o painel do Netlify (app.netlify.com) → projeto <b>guardia-maria-da-penha</b> → <b>Deploys</b> e <b>Logs</b>, ou peça ajuda ao Claude mandando a mensagem de erro.
+</li></ol>
+<h2 id="checklist">(h) Checklist do teste com celulares reais (antes do piloto)</h2>
+<p>Faça com pelo menos 1 Android e 1 iPhone em cada papel.</p>
+<ul class="checklist">
+<li><label><input type="checkbox"> <span><b>Notificação com o app fechado – Android</b>: base e viatura EM SERVIÇO, app fechado e tela apagada; a vítima aperta SOS → a notificação chega e vibra.</span></label>
+</li>
+<li><label><input type="checkbox"> <span><b>Notificação com o app fechado – iPhone</b>: o mesmo, com o app instalado pela Tela de Início (iOS 16.4 ou mais novo). Teste também com o iPhone no silencioso (a notificação aparece, mas não toca som).</span></label>
+</li>
+<li><label><input type="checkbox"> <span><b>Folga não recebe</b>: um celular DE FOLGA não pode receber nenhuma notificação nem tocar alarme.</span></label>
+</li>
+<li><label><input type="checkbox"> <span><b>Precisão do GPS em vários lugares</b>: dentro de casa, na rua, em prédio, em bairro afastado. Anote a precisão (±m) mostrada na base em cada lugar.</span></label>
+</li>
+<li><label><input type="checkbox"> <span><b>Áudio no iPhone</b>: a vítima no iPhone aciona o SOS; a base consegue ouvir os trechos? (Lembre: com a tela bloqueada o iPhone para de gravar.)</span></label>
+</li>
+<li><label><input type="checkbox"> <span><b>Áudio no Android</b>: o mesmo no Android.</span></label>
+</li>
+<li><label><input type="checkbox"> <span><b>Chacoalhar</b>: sacudir 3 vezes abre a contagem de 5 s; "Cancelar" não manda nada; sem cancelar, o alerta chega.</span></label>
+</li>
+<li><label><input type="checkbox"> <span><b>Bateria em 1 hora de alerta</b>: deixe um SOS ativo por 1 hora com a tela ligada e anote quanto a bateria caiu.</span></label>
+</li>
+<li><label><input type="checkbox"> <span><b>Sem internet</b>: ligue o modo avião na vítima e aperte SOS → aparece "NÃO CONSEGUI AVISAR A BASE" em até 8 s; o botão de SMS abre a mensagem com o link do mapa; ao desligar o modo avião, o alerta chega à base.</span></label>
+</li>
+<li><label><input type="checkbox"> <span><b>Sem conexão na base</b>: desligue o Wi-Fi/dados da base → em ~10 s aparece a faixa vermelha com alarme; ao religar, a faixa verde.</span></label>
+</li>
+<li><label><input type="checkbox"> <span><b>Teste da vítima</b>: "Fazer um teste" chega na base como TESTE e a viatura não recebe.</span></label>
+</li>
+<li><label><input type="checkbox"> <span><b>Aprovação</b>: cadastro novo aparece como pendente; SOS de pendente aparece como "NÃO APROVADO"; depois de aprovar, chega "Cadastro aprovado".</span></label>
+</li>
+<li><label><input type="checkbox"> <span><b>Desativar guarda</b>: desative um guarda no admin e confira que o celular dele volta para a tela de login.</span></label>
+</li>
+<li><label><input type="checkbox"> <span><b>Monitor externo</b>: cadastrou o UptimeRobot e recebeu o e-mail de teste.</span></label>
+</li></ul>
+<h2 id="loja">(i) O que falta para virar aplicativo de loja</h2>
+<p>O sistema hoje é um <b>site que se instala como aplicativo</b> (PWA). Ele já faz quase tudo, mas no iPhone a Apple limita algumas coisas. Para um aplicativo da <b>App Store / Google Play</b> seria preciso:</p>
+<ol>
+<li><b>Conta de desenvolvedor</b>: Apple Developer (US$ 99 por ano) e Google Play Console (US$ 25, uma vez), de preferência no nome da Prefeitura.
+</li>
+<li><b>Montar o app nativo</b> (Expo / React Native) usando <b>este mesmo servidor</b>: nada do que existe hoje se perde.
+</li>
+<li>O que o app nativo ganha:
+<ul>
+<li><b>GPS com a tela bloqueada</b> (permissão "Sempre");
+</li>
+<li><b>gravar o áudio com a tela bloqueada</b>;
+</li>
+<li><b>alerta crítico</b> que toca mesmo no modo silencioso (precisa de autorização especial da Apple).
+</li></ul>
+</li>
+<li><b>Termos e privacidade para as lojas</b>: a política de privacidade já existe em /privacidade.
+</li>
+<li><b>Testes pelo TestFlight</b> (iPhone) e teste interno (Android) antes de publicar.
+</li>
+<li><b>O que nem o app nativo faz</b>: funcionar com o celular desligado, ligar a tela sozinho ou perceber o chacoalhar com o app fechado de verdade.
+</li></ol>
+<p>Detalhes no arquivo IPHONE-APP-NATIVO.md.</p>
+<hr>
+<p>Política de privacidade: <a href="https://guardia-maria-da-penha.netlify.app/privacidade/">guardia-maria-da-penha.netlify.app/privacidade/</a></p>
+    <a class="btn sec" href="/">Voltar ao início</a>
+  </main>
+</div>
+<a class="topo-link" href="#topo" aria-label="Voltar ao topo">↑</a>
+<script>
+// marca do checklist fica guardada neste aparelho
+(function () {
+  var cs = document.querySelectorAll('.checklist input');
+  [].forEach.call(cs, function (c, i) {
+    try { c.checked = localStorage.getItem('tut_chk_' + i) === '1'; } catch (e) {}
+    c.onchange = function () { try { localStorage.setItem('tut_chk_' + i, c.checked ? '1' : '0'); } catch (e) {} };
+  });
+})();
+</script>
+</body>
+</html>
