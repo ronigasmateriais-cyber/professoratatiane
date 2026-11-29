@@ -728,3 +728,43 @@
       '<p><a href="/privacidade/" target="_blank" rel="noopener">Ler a política de privacidade completa</a></p></div>';
   };
 })();
+
+// ---------- Instalar o app (ícone na tela inicial) ----------
+(function () {
+  if (!document.querySelector('link[rel="manifest"]')) return; // só nas telas que viram app
+  var emApp = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (emApp) return;
+  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var chave = 'guardia_instalar_fechado_' + location.pathname.split('/')[1];
+  try { if (sessionStorage.getItem(chave)) return; } catch (e) {}
+  var pedido = null, caixa = null;
+  function fechar() { if (caixa) caixa.remove(); caixa = null; try { sessionStorage.setItem(chave, '1'); } catch (e) {} }
+  function mostra(html) {
+    if (caixa) caixa.remove();
+    caixa = document.createElement('div');
+    caixa.id = 'caixa-instalar';
+    caixa.style.cssText = 'position:relative;background:#5b2a86;color:#fff;padding:14px 40px 14px 16px;font:14px/1.45 system-ui,sans-serif';
+    caixa.innerHTML = html + '<button id="inst-fechar" style="position:absolute;top:6px;right:10px;background:none;border:0;color:#fff;font-size:22px;line-height:1">×</button>';
+    var alvo = document.querySelector('.app') || document.body; alvo.insertBefore(caixa, alvo.firstChild);
+    document.getElementById('inst-fechar').onclick = fechar;
+  }
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); pedido = e;
+    mostra('<b style="font-size:15px">📲 Instale o Guardiã no celular</b><br>Fica com ícone na tela inicial e recebe avisos com o app fechado.' +
+      '<button id="inst-ok" style="display:block;width:100%;margin-top:10px;border:0;border-radius:12px;padding:12px;font-weight:800;font-size:15px;background:#fff;color:#5b2a86">Instalar agora</button>');
+    document.getElementById('inst-ok').onclick = function () {
+      pedido.prompt();
+      pedido.userChoice.then(function () { pedido = null; fechar(); });
+    };
+  });
+  window.addEventListener('appinstalled', fechar);
+  if (ios && location.pathname.indexOf('/vitima') !== 0) { // a vítima já tem as instruções do iPhone na própria tela
+    var safari = /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|GSA|Instagram|FBAN|FBAV|WhatsApp/.test(navigator.userAgent);
+    setTimeout(function () {
+      mostra('<b style="font-size:15px">📲 Coloque o Guardiã na tela inicial</b>' +
+        (safari
+          ? '<ol style="margin:8px 0 0 18px;padding:0"><li>Toque em <b>Compartilhar</b> (quadrado com seta ⬆️) na barra do Safari.</li><li>Role e toque em <b>Adicionar à Tela de Início</b>.</li><li>Toque em <b>Adicionar</b>. Depois abra pelo ícone novo.</li></ol>'
+          : '<br>Abra este link no <b>Safari</b> (copie o endereço e cole no Safari). Só pelo Safari dá para colocar o ícone na tela inicial do iPhone.'));
+    }, 1200);
+  }
+})();
