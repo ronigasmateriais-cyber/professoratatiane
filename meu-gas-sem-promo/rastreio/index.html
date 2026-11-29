@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Acompanhe seu gás — Roni Gás</title><meta name="theme-color" content="#0b1f3a"><meta name="robots" content="noindex">
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/mapa.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#0b1f3a;color:#fff}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px}header img{width:46px;height:46px;border-radius:50%}header b{font-size:19px}header small{display:block;color:#b8c6dc}
+#mapa{height:55vh;min-height:300px;background:#dde;position:relative}
+#seg{position:absolute;z-index:1000;top:10px;right:10px;background:#fff;color:#0b1f3a;border:0;border-radius:20px;padding:9px 14px;font:700 14px system-ui;box-shadow:0 2px 8px #0005;display:none}
+#upd{color:#8a97ab;font-size:12px;margin-top:10px;text-align:center}
+.painel{background:#fff;color:#0b1f3a;border-radius:20px 20px 0 0;margin-top:-18px;position:relative;z-index:1000;padding:18px 18px 26px}
+h1{font-size:22px;margin:0 0 4px}.sub{color:#5b6b82;margin:0 0 12px}
+.chip{display:inline-block;background:#fff4de;border:1px solid #ffc83d;border-radius:12px;padding:8px 12px;font-weight:700;margin:4px 6px 4px 0}
+.btn{display:block;text-align:center;background:#1fa855;color:#fff;font-weight:800;font-size:18px;border-radius:14px;padding:15px;text-decoration:none;margin-top:14px}
+.passos{display:flex;gap:6px;margin:12px 0}.passos span{flex:1;text-align:center;font-size:12px;padding:6px 2px;border-radius:8px;background:#eef2f8;color:#5b6b82}.passos .on{background:#ff7a00;color:#fff;font-weight:700}.passos .ok{background:#1fa855;color:#fff}
+</style><style id="c"></style></head><body>
+<header><img src="/logo.png" alt=""><div><b>Roni Gás</b><small>Acompanhe seu gás</small></div></header>
+<div id="mapa"><button id="seg" type="button">Seguindo a moto ✓</button></div>
+<div class="painel">
+  <h1 id="tit">Carregando…</h1><p class="sub" id="sub"></p>
+  <div class="passos"><span id="p1">Pedido recebido</span><span id="p2">A caminho</span><span id="p3">Entregue</span></div>
+  <div id="chips"></div>
+  <div id="upd"></div>
+  <a class="btn" id="zap" href="https://wa.me/5516992058917" target="_blank" rel="noopener">Falar com a Roni Gás</a>
+</div>
+<script>
+document.getElementById("c").textContent = CSS_MAPA;
+var $ = function (i) { return document.getElementById(i); };
+var id = (location.pathname.match(/\/r\/([a-z0-9]+)/) || [])[1] || new URLSearchParams(location.search).get("id") || "";
+var mapa = novoMapa("mapa"), mMoto = null, mCasa = null, linha = null, centrou = false;
+var dest = null, caminho = false, status = "", ultPos = null, ultRotaT = 0, rotaPend = false;
+var info = { km: null, min: null }, naFrente = 0, endereco = "", nome = "";
+var seguir = true, idadeBase = null, tFetch = 0, acabou = false;
+
+function chip(t) { var s = document.createElement("span"); s.className = "chip"; s.textContent = t; $("chips").appendChild(s); }
+function passos(n) { ["p1", "p2", "p3"].forEach(function (x, i) { $(x).className = i + 1 < n ? "ok" : (i + 1 === n ? "on" : ""); }); }
+function chips() {
+  $("chips").textContent = "";
+  if (status === "entregue" || status === "cancelada") return;
+  if (!caminho && naFrente > 0) chip("O entregador faz " + naFrente + " entrega(s) antes da sua");
+  if (info.km != null) { chip("Faltam " + info.km.toFixed(1).replace(".", ",") + " km"); chip("Chega em ~" + info.min + " min"); }
+  else if (!ultPos) chip("Aguardando o entregador sair");
+}
+
+// botão seguir / parar de seguir
+function rotuloSeg() { $("seg").textContent = seguir ? "Seguindo a moto ✓ (toque p/ parar)" : "Seguir a moto"; }
+$("seg").onclick = function () { seguir = !seguir; rotuloSeg(); if (seguir && ultPos) mapa.panTo([ultPos.lat, ultPos.lng]); };
+mapa.on("dragstart", function () { if (seguir) { seguir = false; rotuloSeg(); } });
+rotuloSeg();
+
+// "atualizado há X s" (só texto, sem rede)
+setInterval(function () {
+  if (acabou || idadeBase == null) { $("upd").textContent = ""; return; }
+  var s = Math.round(idadeBase + (Date.now() - tFetch) / 1000);
+  $("upd").textContent = s <= 3 ? "atualizado agora" : "atualizado há " + s + " s";
+}, 1000);
+
+var verSala = null, saiu = false, antesPts = [], antesMk = [], bairroCache = {};
+// outras entregas do Leandro antes da sua: casinha em posição aproximada + só o nome do bairro (nunca rua/número)
+function desenhaAntes(a) {
+  var ch = a.map(function (p) { return p.lat.toFixed(3) + p.lng.toFixed(3); }).join("|");
+  if (ch === desenhaAntes.ch) return; desenhaAntes.ch = ch;
+  antesMk.forEach(function (m) { mapa.removeLayer(m); }); antesMk = []; antesPts = a;
+  a.forEach(function (p) {
+    var m = L.marker([p.lat, p.lng], { icon: casaIcon("🏠"), opacity: .75 }).addTo(mapa); antesMk.push(m);
+    var k = p.lat.toFixed(3) + p.lng.toFixed(3);
+    var poe = function (b) { m.bindTooltip("Entregando por aqui" + (b ? ": " + b : ""), { permanent: true, direction: "top", offset: [0, -40] }); };
+    if (bairroCache[k] != null) return poe(bairroCache[k]);
+    fetch("https://nominatim.openstreetmap.org/reverse?format=json&zoom=16&lat=" + p.lat + "&lon=" + p.lng).then(function (r) { return r.json(); })
+      .then(function (j) { var ad = j.address || {}; bairroCache[k] = ad.suburb || ad.neighbourhood || ad.quarter || ""; poe(bairroCache[k]); }).catch(function () { poe(""); });
+  });
+  ultRotaT = 0;
+}
+function aplicaPosicao(p, idade) {
+  if (!p) return;
+  ultPos = { lat: p.lat, lng: p.lng };
+  idadeBase = idade != null ? idade / 1000 : 0; tFetch = Date.now();
+  var seguirFn = function (c) { if (seguir) mapa.panTo(c, { animate: false }); };
+  var vp = pontoNaLinha(p, rotaL, CTLc.i);
+  if (!mMoto) { mMoto = L.marker([vp.lat, vp.lng], { icon: motoIcon("") }).addTo(mapa); $("seg").style.display = "block"; }
+  else deslizaMotoLinha(mMoto, vp, rotaL, 2000, seguirFn);
+  var c = precisaRecalcular(CTLc, [p.lat, p.lng], rotaL);
+  if (c.r && c.r.d <= 40 && linhaFeita) comeTrecho(rotaL, c.r, linhaFeita, linha);
+  if (!rotaL.length || c.rec || ultRotaT === 0) refazRota(c.desvio);
+}
+// rota pelas ruas: só recalcula quando muda a lista de paradas à frente ou quando a moto sai da linha (estilo Waze, máx. 1 vez a cada 10 s)
+var CTLc = novoControle(), rotaL = [], linhaFeita = null;
+function refazRota(desvio) {
+  if (!ultPos || !dest || rotaPend) return;
+  rotaPend = true; ultRotaT = Date.now(); CTLc.ult = ultRotaT;
+  rotaRuas([ultPos].concat(antesPts, [dest])).then(function (rt) {
+    rotaPend = false; if (!rt) return;
+    rotaL = rt.linha; CTLc.i = 0; CTLc.fora = 0; CTLc.calcPos = [ultPos.lat, ultPos.lng];
+    if (linha) mapa.removeLayer(linha); if (linhaFeita) mapa.removeLayer(linhaFeita);
+    linhaFeita = L.polyline([], { color: "#7b8794", weight: 5, opacity: .8 }).addTo(mapa);
+    linha = L.polyline(rt.linha, { color: "#ff7a00", weight: 6, opacity: .9 }).addTo(mapa);
+    rt.linha._vis = { feita: linhaFeita, azul: linha };
+    info = { km: rt.km, min: rt.min }; chips();
+    if (!centrou) { centrou = true; mapa.fitBounds(linha.getBounds(), { padding: [50, 50] }); }
+    if (desvio) avisoMapa("Rota recalculada");
+  });
+}
+
+function termina(msgTit, msgSub, n) {
+  acabou = true; $("tit").textContent = msgTit; $("sub").textContent = msgSub; passos(n); $("chips").textContent = ""; $("upd").textContent = "";
+  if (mMoto) { mapa.removeLayer(mMoto); mMoto = null; } if (linha) { mapa.removeLayer(linha); linha = null; } if (linhaFeita) { mapa.removeLayer(linhaFeita); linhaFeita = null; }
+  $("seg").style.display = "none";
+  if (dest) mapa.setView([dest.lat, dest.lng], 17);
+}
+
+// consulta completa (endereço, "n na frente", mudanças de status): na abertura e a cada 15 s
+function completa() {
+  if (acabou) return Promise.resolve();
+  return chamaApiGet("/api/ent?id=" + encodeURIComponent(id)).then(function (d) {
+    if (d.erro) { $("tit").textContent = "Entrega não encontrada"; $("sub").textContent = "Confira o link ou chame a Roni Gás."; acabou = true; return; }
+    dest = d.destino; nome = d.cliente; endereco = d.endereco; naFrente = d.naFrente; status = d.status; desenhaAntes(d.antes || []);
+    if (!mCasa) mCasa = L.marker([dest.lat, dest.lng], { icon: casaIcon("🏠") }).addTo(mapa);
+    if (d.status === "entregue") return termina("Gás entregue! ✅", "Obrigado, " + nome + "! Até a próxima.", 4);
+    if (d.status === "cancelada") return termina("Entrega cancelada", "Fale com a Roni Gás pelo botão abaixo.", 0);
+    caminho = d.status === "caminho"; passos(caminho ? 2 : 1);
+    $("tit").textContent = caminho ? nome + ", seu gás está a caminho!" : nome + ", seu pedido está na fila";
+    $("sub").textContent = endereco;
+    if (d.posicao) aplicaPosicao(d.posicao, d.idade);
+    else if (caminho && !mMoto && !saiu) { // sem GPS ainda: a motinha aparece saindo da Roni Gás e já traça a rota até a casinha
+      saiu = true; acharEndereco("Rua Antônio dos Santos Chavans, 124").then(function (p) { if (p && !mMoto && !acabou) aplicaPosicao(p, 0); });
+    }
+    else if (!centrou) mapa.setView([dest.lat, dest.lng], 16);
+    chips();
+  }).catch(function () {});
+}
+// consulta leve (só posição/status): a cada 2 s, somente com a aba visível
+var lent = false;
+function leve() {
+  if (acabou || document.hidden || lent || !dest) return;
+  lent = true;
+  chamaApiGet("/api/ent?id=" + encodeURIComponent(id) + "&leve=1").then(function (d) {
+    lent = false; if (d.erro) return;
+    if (d.status !== status || (d.v != null && verSala !== null && d.v !== verSala)) { verSala = d.v; completa(); return; }
+    if (d.v != null) verSala = d.v;
+    if (d.posicao) aplicaPosicao(d.posicao, d.idade);
+  }).catch(function () { lent = false; });
+}
+completa();
+setInterval(leve, 1000);
+setInterval(function () { if (!document.hidden) completa(); }, 15000);
+document.addEventListener("visibilitychange", function () { if (!document.hidden) { completa(); leve(); } });
+</script></body></html>
+
+

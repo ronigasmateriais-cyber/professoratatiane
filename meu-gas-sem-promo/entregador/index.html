@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Entregador — Roni Gás</title><meta name="theme-color" content="#ffc400"><meta name="robots" content="noindex">
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
+<script src="/mapa.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f2f4f8;color:#0b1f3a}
+header{background:#ffc400;padding:10px 14px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:1001}header img{width:44px;height:44px;border-radius:50%}header b{font-size:19px}
+#gps{font-size:13px}.ok{color:#0a7a35;font-weight:700}.er{color:#b3261e;font-weight:700}
+#mapa{height:38vh;min-height:240px}
+main{padding:12px;max-width:640px;margin:auto}
+@media(min-width:900px){body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+.split{flex:1;display:flex;min-height:0}
+#mapa{height:auto;min-height:0;width:60%;flex:none}
+main{width:40%;max-width:none;margin:0;overflow-y:auto;padding:16px}}
+.card{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 2px 8px #0001}
+.card h3{margin:0 0 2px;font-size:18px}.card p{margin:2px 0;color:#5b6b82}
+.num{display:inline-block;background:#0b1f3a;color:#fff;border-radius:50%;width:26px;height:26px;text-align:center;line-height:26px;font-weight:800;margin-right:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button,a.b{border:0;border-radius:12px;padding:13px 14px;font-size:16px;font-weight:700;text-decoration:none;text-align:center;flex:1;min-width:46%;cursor:pointer}
+.verde{background:#1fa855;color:#fff}.laranja{background:#ff7a00;color:#fff}.cinza{background:#e7ecf3;color:#0b1f3a}.azul{background:#2466d8;color:#fff}
+.login{max-width:380px;margin:30px auto;padding:0 16px}
+</style><style id="c"></style></head><body>
+<header><img src="/logo.png" alt=""><div><b id="cab">Entregador</b><div id="gps">Ligando GPS…</div></div></header>
+<div class="split"><div id="mapa"></div>
+<main><div id="rota"></div><div id="lista"></div></main></div>
+<script>
+document.getElementById("c").textContent = CSS_MAPA;
+var $ = function (i) { return document.getElementById(i); };
+var h = location.hash.slice(1).split("&"), K = h[0] || "", MOTO = ((h.filter(function (x) { return x.indexOf("moto=") === 0; })[0]) || "moto=1").slice(5);
+var MOTOS_ATIVAS = ["1"]; // para reativar a Moto 2: troque por ["1", "2"]
+$("cab").textContent = "Moto " + MOTO + " — Roni Gás";
+var mapa = novoMapa("mapa", true), meu = null, pos = null, linha = null, marcas = [], ultRota = "";
+
+function el(t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; }
+function api(o) { o.k = K; return chamaApi(o); }
+
+// GPS: manda a posição da moto para o servidor a cada 2 s (só se tiver entrega na fila)
+var wl = null, temEntrega = true, enviando = false;
+function pedeWake() {
+  try { if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request("screen").then(function (s) { wl = s; s.addEventListener("release", function () { wl = null; }); }).catch(function () {}); } catch (e) {}
+}
+pedeWake();
+function enviaGps() {
+  if (/RoniGasApp/.test(navigator.userAgent)) { $("gps").innerHTML = '<span class="ok">● GPS ligado — clientes veem a moto</span>'; return; }
+  if (!pos || enviando || !temEntrega) return;
+  enviando = true;
+  api({ acao: "gps", v: 2, moto: MOTO, lat: pos.lat, lng: pos.lng }).then(function (r) {
+    enviando = false;
+    $("gps").innerHTML = r.ok ? '<span class="ok">● GPS ligado — clientes veem a moto</span>' : '<span class="er">' + (r.erro || "Erro") + "</span>";
+  }).catch(function () { enviando = false; });
+}
+var CELULAR = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+var ultFix = 0;
+var ANC = null, seguirAte = 0;
+// ---- mapa gira como bússola (a frente da moto fica sempre para cima) ----
+var GIRO = { cur: 0, t: 0 }, ZA = false, zAtual = null;
+function giraMapa(g) { try { if (typeof mapa.setBearing === "function") mapa.setBearing((360 - g) % 360); } catch (x) {} }
+window.onMotoRumo = function (marker, b) {
+  if (marker !== meu || typeof mapa.setBearing !== "function" || Date.now() < seguirAte) return;
+  var now = performance.now(); if (now - GIRO.t < 120) return; GIRO.t = now;
+  var d = ((b - GIRO.cur + 540) % 360) - 180; if (Math.abs(d) < 1.5) return;
+  GIRO.cur = (GIRO.cur + d * 0.18 + 360) % 360; giraMapa(GIRO.cur);
+};
+// ---- zoom automático: quanto mais perto da casa do cliente, mais o mapa aproxima ----
+function zoomPorDist(m, atual) {
+  var f = function (lim) { return atual !== null && atual > 0 ? lim : lim; };
+  var z = m < 90 ? 19 : m < 220 ? 18 : m < 500 ? 17 : 16;
+  if (atual !== null && z < atual) { // afastando: só diminui o zoom depois de passar 25% do limite (evita vai-e-volta)
+    var lim = atual === 19 ? 90 : atual === 18 ? 220 : atual === 17 ? 500 : 0; if (m < lim * 1.25) return atual;
+  }
+  return z;
+}
+function seguePos(vp) {
+  var z = null;
+  if (ultPs && ultPs.length) { z = zoomPorDist(kmReta(vp, ultPs[0]) * 1000, zAtual); }
+  try {
+    if (z !== null && z !== mapa.getZoom()) { zAtual = z; ZA = true; mapa.setView([vp.lat, vp.lng], z, { animate: true, duration: .8 }); }
+    else { if (z !== null) zAtual = z; mapa.panTo([vp.lat, vp.lng], { animate: true, duration: 1.2, easeLinearity: .5 }); }
+  } catch (x) {}
+}
+function aplicaPos(lat, lng, t) {
+  ultFix = Date.now();
+  if (ANC && kmReta(ANC, { lat: lat, lng: lng }) * 1000 < 8) return; // parado: ignora tremida do GPS
+  ANC = { lat: lat, lng: lng }; pos = { lat: lat, lng: lng, t: t };
+  var vp = pontoNaLinha(pos, rotaL, CTL.i);
+  if (!meu) meu = L.marker([vp.lat, vp.lng], { icon: motoIcon(MOTO) }).addTo(mapa); else deslizaMotoLinha(meu, vp, rotaL, 2000);
+  acompanha();
+  if (Date.now() > seguirAte) seguePos(vp); // mapa acompanha a moto (gira e aproxima sozinho)
+}
+if (CELULAR && navigator.geolocation) {
+  navigator.geolocation.watchPosition(function (p) { aplicaPos(p.coords.latitude, p.coords.longitude, p.timestamp); },
+  function () { $("gps").innerHTML = '<span class="er">Libere a LOCALIZAÇÃO para este site</span>'; },
+  { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+  setInterval(enviaGps, 2000);
+  setInterval(function () { if (!wl) pedeWake(); if (temEntrega && ultFix && !/RoniGasApp/.test(navigator.userAgent) && Date.now() - ultFix > 12000) $("gps").innerHTML = '<span class="er">⚠ GPS parado — deixe esta tela ABERTA e LIGADA</span>'; }, 4000);
+} else { // computador: só VISUALIZA. A posição da moto vem do celular do entregador (nunca manda a posição do computador)
+  $("gps").innerHTML = "Visualizando no computador — a posição vem do celular do entregador";
+  var vis = function () {
+    if (document.hidden) return;
+    api({ acao: "motos" }).then(function (d) {
+      var m = d && d.motos && d.motos[MOTO];
+      if (m && Date.now() - m.t < 300000) { aplicaPos(m.lat, m.lng, m.t); $("gps").innerHTML = '<span class="ok">● Moto ao vivo (posição do celular do entregador)</span>'; }
+      else $("gps").innerHTML = '<span class="er">● Sem GPS do entregador (ele precisa abrir o link no celular ou ligar o Traccar)</span>';
+    }).catch(function () {});
+  };
+  vis(); setInterval(vis, 1500);
+}
+// voltou do segundo plano: religa a tela acesa, manda o GPS na hora e atualiza a fila
+document.addEventListener("visibilitychange", function () { if (!document.hidden) { pedeWake(); enviaGps(); carrega(); } });
+
+function semAcento(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\(posi[cç][aã]o estimada\)/g, "").replace(/[^a-z0-9]+/g, " ").trim(); }
+function kmReta(a, b) { var R = 6371, r = function (x) { return x * Math.PI / 180; }, dl = r(b.lat - a.lat), dn = r(b.lng - a.lng), q = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dn / 2) * Math.sin(dn / 2); return 2 * R * Math.asin(Math.sqrt(q)); }
+// entregas no mesmo endereço = 1 parada só
+function agrupa(minhas) {
+  var ps = [];
+  minhas.forEach(function (e) {
+    var g = ps.filter(function (p) { return p.ents.some(function (x) { return semAcento(x.endereco) === semAcento(e.endereco); }) || kmReta(p, e) < 0.025; })[0];
+    if (g) g.ents.push(e); else ps.push({ ents: [e], lat: e.lat, lng: e.lng, endereco: e.endereco });
+  });
+  if (typeof pos !== "undefined" && pos && ps.length > 1 && kmReta(pos, ps[0]) >= 0.06) { for (var j = 1; j < ps.length; j++) { if (kmReta(pos, ps[j]) < 0.06) { ps.unshift(ps.splice(j, 1)[0]); break; } } } // chegou numa parada: ela vira a atual
+  return ps;
+}
+function fmtKm(km) { return km < 1 ? Math.round(km * 1000) + " m" : km.toFixed(1).replace(".", ",") + " km"; }
+var RT = null, ultPs = [];
+function etasAtuais(ps) { return RT && RT.n === ps.length && RT.temPos === !!pos ? etasParadas(RT.legs, RT.temPos, ps.length) : null; }
+function cartaoProxima(ps) {
+  var p = ps[0], c = el("div", "card"); c.style.cssText = "background:#0b1f3a;color:#fff;border-radius:16px;padding:16px;margin-bottom:12px";
+  c.appendChild(el("div", "", "PRÓXIMA PARADA")).style.cssText = "font-size:13px;letter-spacing:1px;opacity:.75;font-weight:700";
+  var rua = el("div", "", p.endereco.replace(" (posição estimada)", "")); rua.style.cssText = "font-size:26px;font-weight:800;line-height:1.15;margin:4px 0"; c.appendChild(rua);
+  var q = p.ents.length > 1 ? p.ents.length + " entregas aqui: " + p.ents.map(function (e) { return e.cliente; }).join(", ") : p.ents[0].cliente; c.appendChild(el("div", "", q)).style.cssText = "font-size:16px;opacity:.9";
+  var dist = el("div", ""); dist.style.cssText = "font-size:24px;font-weight:800;margin-top:8px;color:#7dffb0";
+  var et = etasAtuais(ps);
+  if (!pos) dist.textContent = "Ligando o GPS…";
+  else if (et) dist.textContent = fmtKm(et[0].km) + " · percurso de " + (et[0].pl === et[0].ph ? et[0].pl : et[0].pl + " a " + et[0].ph) + " min";
+  else dist.textContent = "≈ " + fmtKm(kmReta(pos, p) * 1.3) + " · calculando…";
+  c.appendChild(dist);
+  var ex = el("div", "", "+ 2 a 3 min na casa do cliente (entrega, teste e espera)"); ex.style.cssText = "font-size:14px;opacity:.85;margin-top:2px"; c.appendChild(ex);
+  return c;
+}
+function pintaRota(ps) {
+  var R = $("rota"); R.textContent = ""; if (!ps.length) return;
+  R.appendChild(cartaoProxima(ps));
+  var et = etasAtuais(ps);
+  if (et && RT.km) {
+    var n = ps.length, f = faixaKm(RT.km), kmT = RT.km;
+    R.appendChild(el("div", "card", "Rota completa: " + kmT.toFixed(1).replace(".", ",") + " km · percurso de " + f.lo + " a " + f.hi + " min + " + (2 * n) + " a " + (3 * n) + " min nas casas (" + n + " parada" + (n > 1 ? "s" : "") + ") = " + fmtMin(f.lo + 2 * n) + " a " + fmtMin(f.hi + 3 * n) + " no total"));
+  }
+  var bt = el("button", "cinza", "Ver rota toda"); bt.style.cssText = "width:100%;margin:0 0 12px"; bt.onclick = verTudo; R.appendChild(bt);
+}
+function atualizaEtas() {
+  var et = etasAtuais(ultPs), els = document.querySelectorAll(".eta");
+  for (var i = 0; i < els.length; i++) {
+    var k = +els[i].getAttribute("data-k"), x = et && et[k];
+    els[i].textContent = x && !x.semGps ? "Chegada prevista " + horaEm(x.lo) + " a " + horaEm(x.hi) + " (percurso + 2 a 3 min em cada casa antes)" : "Chegada prevista: calculando…";
+  }
+}
+
+var LISTA = [], pend = 0;
+// atualização otimista: muda o card na hora e fala com o servidor em segundo plano; se der erro, desfaz e avisa
+function btnCancela(e) { var b = el("button", "cinza", "Cancelar entrega"), tm; b.style.cssText = "width:100%;margin-top:10px;background:#fde8e8;color:#b42318;font-weight:700;padding:12px;border:0;border-radius:12px"; b.onclick = function () { if (b.getAttribute("data-ok")) { acao(e, function (x) { x.status = "cancelada"; }, [{ acao: "status", id: e.id, status: "cancelada" }, { acao: "otimizar", moto: MOTO }]); } else { b.setAttribute("data-ok", "1"); b.textContent = "Toque de novo para CONFIRMAR o cancelamento"; clearTimeout(tm); tm = setTimeout(function () { b.removeAttribute("data-ok"); b.textContent = "Cancelar entrega"; }, 5000); } }; return b; }
+function acao(e, mudanca, chamadas) {
+  var antes = JSON.parse(JSON.stringify(e)); mudanca(e); pend++; desenha();
+  var p = Promise.resolve();
+  chamadas.forEach(function (c) { p = p.then(function () { return api(c); }).then(function (r) { if (r && r.erro) throw new Error(r.erro); }); });
+  p.then(function () { pend--; }).catch(function (err) { pend--; for (var k in antes) e[k] = antes[k]; desenha(); alert("Não consegui salvar (" + (err && err.message || "sem internet") + "). Voltei o botão — toque de novo."); });
+}
+function desenha() {
+  var minhas = LISTA.filter(function (e) { return e.status === "fila" || e.status === "caminho"; });
+  temEntrega = minhas.length > 0;
+  var L2 = $("lista"); L2.textContent = "";
+  if (!minhas.length) L2.appendChild(el("div", "card", "Nenhuma entrega na fila. 👍"));
+  var psAll = agrupa(minhas), idxP = {}; psAll.forEach(function (p, i) { p.ents.forEach(function (x) { idxP[x.id] = i; }); });
+  minhas.forEach(function (e, i) {
+    var c = el("div", "card"), t = el("h3"); t.appendChild(el("span", "num", String(idxP[e.id] + 1))); t.appendChild(document.createTextNode(e.cliente));
+    c.appendChild(t); c.appendChild(el("p", "", e.endereco)); var pe = el("p", "eta"); pe.setAttribute("data-k", String(idxP[e.id])); pe.style.fontWeight = "700"; c.appendChild(pe); if (e.obs) c.appendChild(el("p", "", "Obs: " + e.obs)); c.appendChild(el("p", "", "📤 Enviada às " + new Date(e.criado).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })));
+    if (e.status === "caminho") c.appendChild(el("p", "ok", "A caminho do cliente"));
+    var r = el("div", "row");
+    if (!e.aceitaEm && e.status === "fila") { // 1º passo: aceitar. Só depois aparecem os outros botões.
+      c.appendChild(el("p", "", "Nova entrega — toque para aceitar"));
+      var ba = el("button", "verde", "✅ Aceitar entrega"); ba.style.cssText = "width:100%;font-size:20px;padding:18px";
+      ba.onclick = function () { acao(e, function (x) { x.aceitaEm = Date.now(); }, [{ acao: "aceitar", id: e.id }]); }; c.appendChild(ba); c.appendChild(btnCancela(e)); L2.appendChild(c); return;
+    }
+    if (e.aceitaEm && e.status === "fila") c.appendChild(el("p", "ok", "Aceita às " + new Date(e.aceitaEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })));
+    if (e.status === "fila") { var b1 = el("button", "laranja", "Saí para entrega"); b1.onclick = function () { acao(e, function (x) { x.status = "caminho"; }, [{ acao: "status", id: e.id, status: "caminho" }]); }; r.appendChild(b1); }
+    var b2 = el("button", "verde", "Entrega concluída ✔"); b2.onclick = function () { if (b2.getAttribute("data-ok")) acao(e, function (x) { x.status = "entregue"; }, [{ acao: "status", id: e.id, status: "entregue" }, { acao: "otimizar", moto: MOTO }]); else { b2.setAttribute("data-ok", "1"); b2.textContent = "Toque de novo para CONFIRMAR a entrega"; setTimeout(function () { b2.removeAttribute("data-ok"); b2.textContent = "Entrega concluída ✔"; }, 5000); } }; r.appendChild(b2);
+    var a1 = el("a", "b cinza", "Abrir no Maps (opcional)"); a1.style.cssText = "font-size:13px;padding:8px;flex:1 1 100%;order:9"; a1.href = "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + e.lat + "," + e.lng; a1.target = "_blank"; r.appendChild(a1);
+    if (e.fone) { var a2 = el("a", "b cinza", "WhatsApp do cliente"); a2.href = "https://wa.me/55" + e.fone; a2.target = "_blank"; r.appendChild(a2); }
+    var b3 = el("button", "cinza", "Passar p/ moto " + (MOTO === "1" ? "2" : "1")); b3.onclick = function () { api({ acao: "mover", id: e.id, moto: MOTO === "1" ? "2" : "1" }).then(carrega); }; if (MOTOS_ATIVAS.length > 1) r.appendChild(b3);
+    c.appendChild(r); c.appendChild(btnCancela(e)); L2.appendChild(c);
+  });
+  desenhaRota(minhas); atualizaEtas();
+}
+var SEEN = null;
+function carrega() {
+  if (pend > 0) return; // há ação em andamento: não sobrescrever a tela com dado velho
+  api({ acao: "lista" }).then(function (d) {
+    if (pend > 0) return;
+    if (d.erro) { $("lista").textContent = d.erro; return; }
+    LISTA = d.entregas.filter(function (e) { return e.moto === MOTO && (e.status === "fila" || e.status === "caminho"); });
+    var novaE = false; LISTA.forEach(function (e) { if (e.status === "fila" && SEEN !== null && !SEEN[e.id]) novaE = true; }); SEEN = SEEN || {}; LISTA.forEach(function (e) { SEEN[e.id] = 1; }); if (novaE) { try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch (x) {} try { var c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.value = .15; o.start(); setTimeout(function () { o.stop(); c.close(); }, 450); } catch (x) {} }
+    desenha();
+  });
+}
+
+var ultSig = "", fitEstado = 0, ultInfo = null, rtPend = false;
+function numCasa(end) { var m = String(end || "").replace(/\(posi[cç][aã]o estimada\)/i, "").trim().match(/,\s*(\d+\s?\w?)\s*$/); return m ? m[1].replace(/\s+/g, "") : ""; }
+function destaqueIcon(n, grande, num) {
+  var s = grande ? 84 : 62, f = grande ? 30 : 22, pl = num ? '<b style="position:absolute;left:50%;bottom:' + (grande ? 10 : 7) + 'px;transform:translateX(-50%);white-space:nowrap;background:#fff;color:#0b1f3a;border:3px solid #ff7a00;border-radius:9px;padding:0 ' + (grande ? 9 : 6) + 'px;font:900 ' + f + 'px/' + (f + 6) + 'px Arial;box-shadow:0 2px 5px #0006">' + num + "</b>" : "";
+  return L.divIcon({ className: "mk", iconSize: [s, s + 10], iconAnchor: [s / 2, s + 8],
+    html: '<div style="position:relative;width:' + s + 'px;height:' + (s + 10) + 'px;text-align:center;filter:drop-shadow(0 3px 4px #0006)"><div style="font-size:' + s + 'px;line-height:' + s + 'px">🏠</div>' + pl +
+      '<b style="position:absolute;top:-6px;right:-8px;min-width:26px;height:26px;border-radius:13px;background:' + (grande ? "#ff7a00" : "#2466d8") + ';color:#fff;border:2px solid #fff;font:800 15px/22px Arial">' + n + "</b></div>" });
+}
+function ajusta(minhas) {
+  var prox = minhas[0]; GIRO.cur = 0; giraMapa(0);
+  if (pos) mapa.fitBounds(L.latLngBounds([[pos.lat, pos.lng], [prox.lat, prox.lng]]), { padding: [60, 60], maxZoom: 17 });
+  else mapa.setView([prox.lat, prox.lng], 16);
+}
+function verTudo() {
+  seguirAte = Date.now() + 30000; GIRO.cur = 0; giraMapa(0);
+  if (linha) mapa.fitBounds(linha.getBounds(), { padding: [40, 40] });
+  else if (marcas.length) mapa.fitBounds(L.featureGroup(marcas).getBounds(), { padding: [40, 40] });
+}
+function desenhaRota(minhas) {
+  marcas.forEach(function (m) { mapa.removeLayer(m); }); marcas = [];
+  var ps = agrupa(minhas);
+  ps.forEach(function (p, i) { marcas.push(L.marker([p.lat, p.lng], { icon: destaqueIcon(String(i + 1), i === 0, numCasa(p.endereco)), zIndexOffset: i === 0 ? 1000 : 0 }).addTo(mapa)); });
+  if (!minhas.length) { $("rota").textContent = ""; if (linha) { mapa.removeLayer(linha); linha = null; } if (linhaFeita) { mapa.removeLayer(linhaFeita); linhaFeita = null; } rotaL = []; ultInfo = null; ultRota = ""; ultSig = ""; RT = null; ultPs = []; return; }
+  ultPs = ps; pintaRota(ps);
+  // enquadra só quando a lista de entregas muda (ou quando o GPS aparece pela 1ª vez), nunca a cada passo do GPS
+  var sig = minhas.map(function (e) { return e.id; }).join("|"); // só reenquadra quando a LISTA muda, não quando só muda o status
+  if (sig !== ultSig) { ultSig = sig; fitEstado = 1; }
+  if (fitEstado === 1) { ajusta(ps); fitEstado = pos ? 0 : 2; }
+  else if (fitEstado === 2 && pos) { ajusta(ps); fitEstado = 0; }
+  // recalcula a rota só quando a LISTA de paradas muda (ou o GPS aparece); o resto é com o acompanha() (estilo Waze)
+  var chave = ps.map(function (p) { return p.lat.toFixed(4) + p.lng.toFixed(4); }).join("|") + (pos ? "|gps" : "|sem");
+  if (chave === ultRota || rtPend) return;
+  ultRota = chave; calculaRota(false);
+}
+var CTL = novoControle(), linhaFeita = null, rotaL = [];
+function calculaRota(forca, desvio) {
+  if (rtPend || !ultPs.length) return;
+  var ps = ultPs, pts = (pos ? [pos] : []).concat(ps.map(function (p) { return { lat: p.lat, lng: p.lng }; })), tp = !!pos;
+  if (pts.length < 2) return;
+  rtPend = true; CTL.ult = Date.now();
+  rotaRuas(pts).then(function (rt) {
+    rtPend = false; if (!rt) return;
+    rotaL = rt.linha; CTL.i = 0; CTL.fora = 0; CTL.calcPos = tp ? [pos.lat, pos.lng] : null;
+    if (linha) mapa.removeLayer(linha); if (linhaFeita) mapa.removeLayer(linhaFeita);
+    linhaFeita = L.polyline([], { color: "#7b8794", weight: 5, opacity: .8 }).addTo(mapa);
+    linha = L.polyline(rt.linha, { color: "#2466d8", weight: 6, opacity: .9 }).addTo(mapa); // sem mexer no zoom
+    rt.linha._vis = { feita: linhaFeita, azul: linha };
+    ultInfo = { km: rt.km, min: rt.min }; RT = { legs: rt.legs, km: rt.km, temPos: tp, n: ps.length }; pintaRota(ultPs); atualizaEtas();
+    if (desvio) avisoMapa("Rota recalculada");
+  });
+}
+// a cada posição do GPS: come o trecho percorrido; se ficar >40 m fora da linha por 2 leituras, recalcula (máx. 1 vez a cada 10 s)
+function acompanha() {
+  if (!pos || !rotaL.length || !linha) return;
+  var c = precisaRecalcular(CTL, [pos.lat, pos.lng], rotaL);
+  if (c.r && c.r.d <= 40 && linhaFeita) comeTrecho(rotaL, c.r, linhaFeita, linha);
+  if (c.rec) calculaRota(true, c.desvio);
+}
+mapa.on("dragstart", function () { seguirAte = Date.now() + 25000; });
+mapa.on("zoomstart", function () { if (!ZA) seguirAte = Date.now() + 25000; });
+mapa.on("zoomend", function () { ZA = false; });
+carrega(); setInterval(carrega, 15000);
+
+// tempo real: o servidor EMPURRA o aviso (entrega nova, mudança na fila) pelo WebSocket; sem ficar perguntando
+var WSV = null;
+function conectaWS(aoMudar) {
+  var vivo = true;
+  setInterval(function () { if (document.hidden) return; api({ acao: "versao" }).then(function (r) { if (r && r.v != null) { if (WSV === null) WSV = r.v; else if (r.v !== WSV) { WSV = r.v; aoMudar({}); } } }).catch(function () {}); }, 2000);
+  return function () { return vivo; };
+}
+conectaWS(function (m) {
+  if (m.nova) { try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch (x) {} try { var c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.value = .15; o.start(); setTimeout(function () { o.stop(); c.close(); }, 450); } catch (x) {} }
+  if (pend === 0) carrega();
+});
+setInterval(function () { if (document.hidden || pend > 0) return; api({ acao: "versao" }).then(function (r) { if (r && r.v != null && WSV !== null && r.v !== WSV) { WSV = r.v; carrega(); } }).catch(function () {}); }, 20000); // reserva, caso o WebSocket caia
+</script></body></html>
+
+
+

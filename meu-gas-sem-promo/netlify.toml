@@ -1,0 +1,15 @@
+# Cópia do Meu Gás sem a promoção do botijão de brinde.
+# Usa o mesmo sistema (clientes, pedidos e entregas) do Meu Gás original.
+[build]
+  publish = "."
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://ronigas-rastreio.netlify.app/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/admin"
+  to = "/painel/"
+  status = 301

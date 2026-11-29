@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Meu Gás — Roni Gás Serrana</title>
+<meta name="theme-color" content="#0b1f3a">
+<meta name="description" content="Peça seu gás de cozinha em Serrana e acompanhe a entrega em tempo real.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<style>
+:root{--navy:#0b1f3a;--navy2:#13335c;--orange:#ff7a00;--gold:#ffc83d;--ink:#0f172a;--mut:#5b6b82;--ok:#12a150;--line:#e3e8ef}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--navy);color:var(--ink);min-height:100vh}
+.wrap{max-width:480px;margin:0 auto;padding:0 16px 40px}
+header{display:flex;align-items:center;gap:12px;padding:18px 0 14px;color:#fff}
+header img{width:64px;height:64px;flex:none;border-radius:50%}
+header b{font-size:22px;letter-spacing:.2px}
+header small{display:block;color:#b8c6dc;font-size:13px}
+.card{background:#fff;border-radius:18px;padding:20px;margin-bottom:14px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+h1{font-size:25px;line-height:1.15;margin:0 0 8px}
+h1 em{font-style:normal;color:var(--orange)}
+p{margin:0 0 12px;line-height:1.45}
+.sub{color:var(--mut)}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:#33425b}
+input{width:100%;font-size:17px;padding:13px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+input:focus{outline:none;border-color:var(--orange)}
+button{font:inherit;cursor:pointer}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;font-size:18px;font-weight:700;background:var(--orange);color:#fff;margin-top:16px;text-align:center;text-decoration:none}
+.btn.verde{background:#16a34a}
+.btn.claro{background:#eef2f8;color:var(--navy)}
+.link{background:none;border:0;color:var(--navy2);text-decoration:underline;font-size:15px;margin-top:14px;padding:6px}
+.erro{background:#fee2e2;color:#991b1b;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:15px}
+.indicado{background:#fff7e0;border:1px solid var(--gold);border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:15px}
+.codigo{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;border-radius:16px;padding:18px;text-align:center}
+.codigo small{color:#b8c6dc;display:block;margin-bottom:4px}
+.codigo strong{font-size:34px;letter-spacing:3px;color:var(--gold)}
+.passos{display:grid;gap:10px;margin:12px 0 0;padding:0;list-style:none}
+.passos li{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+.passos i{flex:none;width:24px;height:24px;border-radius:50%;background:var(--orange);color:#fff;font-style:normal;font-weight:700;display:grid;place-items:center;font-size:13px}
+.passos i.feito{background:var(--ok)}
+.amigo{display:flex;justify-content:space-between;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;margin-top:8px;font-size:16px}
+.amigo.vazio{border-style:dashed;color:#8a97ab}
+.amigo.ok{border-color:var(--ok);background:#effaf3}
+.pill{font-size:13px;font-weight:700;padding:3px 9px;border-radius:99px;background:#eef2f8;color:#33425b}
+.ok .pill{background:var(--ok);color:#fff}
+.premio{background:#effaf3;border:2px solid var(--ok);border-radius:14px;padding:14px;text-align:center;margin-bottom:14px}
+.premio b{font-size:19px;color:#0b6b35}
+.mini{font-size:13px;color:var(--mut);line-height:1.4}
+.arv,.arv ul{list-style:none;margin:0;padding:0 0 0 18px}
+.arv{padding-left:0;margin-top:12px}
+.arv ul{border-left:2px solid #cfd8e6;margin-left:10px}
+.arv li{position:relative;padding:6px 0 0 14px}
+.arv ul>li::before{content:"";position:absolute;left:0;top:22px;width:12px;border-top:2px solid #cfd8e6}
+.arv>li{padding-left:0}
+.no{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:10px;padding:7px 10px;font-size:15px;background:#fff}
+.no.ok{border-color:var(--ok);background:#effaf3}
+.no.voce{background:var(--navy);color:#fff;border-color:var(--navy)}
+.no.voce .pill{background:var(--gold);color:var(--navy)}
+.info{color:#b8c6dc;font-size:13px;text-align:center;line-height:1.5;margin-top:6px}
+[hidden]{display:none!important}
+.site{position:absolute;left:-9999px;opacity:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="/logo.png" alt="Roni Gás" width="64" height="64">
+    <div><b>Meu Gás</b><small>Roni Gás · Serrana-SP</small></div>
+  </header>
+
+  <!-- CADASTRO -->
+  <section id="telaCadastro">
+    <div class="card">
+      <h1>Peça seu gás e <em>acompanhe a moto</em></h1>
+      <p class="sub">Cadastre-se, peça pelo WhatsApp e acompanhe a entrega em tempo real.</p>
+      <form id="form" autocomplete="on" novalidate>
+        <label for="nome">Seu nome</label>
+        <input id="nome" name="name" autocomplete="name" maxlength="60" required>
+        <label for="tel">WhatsApp (com DDD)</label>
+        <input id="tel" name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(16) 9 0000-0000" required>
+        <label for="end">Rua e número</label>
+        <input id="end" name="address" autocomplete="street-address" maxlength="120">
+        <label for="bairro">Bairro</label>
+        <input id="bairro" name="bairro" maxlength="60">
+        <input class="site" id="site" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <div class="erro" id="erroCad" hidden></div>
+        <button class="btn" id="btnCad" type="submit">Criar meu cadastro</button>
+      </form>
+      <button class="link" id="jaTenho" type="button">Já tenho cadastro</button>
+      <p class="mini" style="margin-top:10px">Usamos seus dados só para entregar seu gás.</p>
+    </div>
+  </section>
+
+  <!-- ENTRAR -->
+  <section id="telaEntrar" hidden>
+    <div class="card">
+      <h1>Entrar</h1>
+      <p class="sub">Digite o WhatsApp que você cadastrou.</p>
+      <label for="telEntrar">WhatsApp (com DDD)</label>
+      <input id="telEntrar" type="tel" inputmode="tel" autocomplete="tel" placeholder="(16) 9 0000-0000">
+      <div class="erro" id="erroEntrar" hidden></div>
+      <button class="btn" id="btnEntrar" type="button">Ver meu painel</button>
+      <button class="link" id="voltarCad" type="button">Quero me cadastrar</button>
+    </div>
+  </section>
+
+  <!-- PAINEL -->
+  <section id="telaPainel" hidden>
+    <div class="card">
+      <p style="margin-bottom:10px">Olá, <b id="pNome"></b>!</p>
+      <a class="btn verde" id="btnPedir" target="_blank" rel="noopener">Pedir meu gás agora</a>
+      <button class="btn claro" id="btnInstalar" type="button" hidden>Colocar na tela do meu celular</button>
+      <p class="mini" id="dicaIos" hidden>No iPhone: toque em <b>Compartilhar</b> (quadradinho com seta) e depois em <b>Adicionar à Tela de Início</b>.</p>
+    </div>
+
+    <button class="btn" id="sair" type="button" style="background:#d93025;color:#fff;display:block;width:100%;margin-top:18px;font-size:18px">Sair da minha conta</button>
+  </section>
+
+  <p class="info">Entrega de gás em Serrana: R$ 115 entregue.<br>Segunda a sábado, das 7h30 às 20h. Domingo: retirada até meio-dia.</p>
+</div>
+
+<script>
+(function(){
+  var WHATS = "5516992058917";
+  var $ = function(s){ return document.querySelector(s); };
+  var estado = { fone: null, dados: null };
+
+  function ls(k, v){
+    try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {}
+    return null;
+  }
+  function tela(id){
+    ["telaCadastro","telaEntrar","telaPainel"].forEach(function(x){ $("#"+x).hidden = (x !== id); });
+    window.scrollTo(0, 0);
+  }
+  function erro(el, msg){ el.textContent = msg; el.hidden = !msg; }
+
+  function api(path, body){
+    return fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+      .then(function(r){
+        return r.json().catch(function(){ return { erro: "Sem conexão. Tente de novo." }; })
+          .then(function(d){ if (!r.ok) throw new Error(d.erro || "Algo deu errado."); return d; });
+      });
+  }
+
+
+  function painel(d){
+    estado.dados = d; estado.fone = d.telefone;
+    ls("meugas_fone", d.telefone);
+    var nome = d.cliente.nome.split(" ")[0];
+    $("#pNome").textContent = nome;
+    var msgPedido = "Olá! Sou " + d.cliente.nome + ". Quero pedir 1 gás de 13kg.";
+    $("#btnPedir").href = "https://wa.me/" + WHATS + "?text=" + encodeURIComponent(msgPedido);
+    tela("telaPainel");
+  }
+
+  $("#form").addEventListener("submit", function(e){
+    e.preventDefault();
+    var btn = $("#btnCad"); erro($("#erroCad"), "");
+    btn.disabled = true; btn.textContent = "Criando…";
+    api("/api/cadastro", {
+      nome: $("#nome").value, telefone: $("#tel").value, endereco: $("#end").value,
+      bairro: $("#bairro").value, codigoIndicacao: "", site: $("#site").value
+    }).then(painel).catch(function(err){ erro($("#erroCad"), err.message); })
+      .then(function(){ btn.disabled = false; btn.textContent = "Criar meu cadastro"; });
+  });
+
+  function entrar(fone){
+    return api("/api/entrar", { telefone: fone }).then(painel);
+  }
+  $("#btnEntrar").addEventListener("click", function(){
+    erro($("#erroEntrar"), "");
+    entrar($("#telEntrar").value).catch(function(err){ erro($("#erroEntrar"), err.message); });
+  });
+  $("#jaTenho").addEventListener("click", function(){ tela("telaEntrar"); });
+  $("#voltarCad").addEventListener("click", function(){ tela("telaCadastro"); });
+  $("#sair").addEventListener("click", function(){ ls("meugas_fone", null); estado = {}; tela("telaCadastro"); });
+
+  var salvo = ls("meugas_fone");
+  if (salvo) entrar(salvo).catch(function(){ ls("meugas_fone", null); });
+})();
+
+  // Botão "Colocar na tela do celular"
+  (function(){
+    var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone;
+    if (standalone) return;
+    if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register("/sw.js"); } catch (e) {} }
+    var $ = function(s){ return document.querySelector(s); };
+    var ev = null, btn = $("#btnInstalar"), dica = $("#dicaIos");
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    window.addEventListener("beforeinstallprompt", function(e){ e.preventDefault(); ev = e; btn.hidden = false; });
+    window.addEventListener("appinstalled", function(){ btn.hidden = true; dica.hidden = true; });
+    if (ios) btn.hidden = false;
+    btn.addEventListener("click", function(){
+      if (ev) { ev.prompt(); ev.userChoice.then(function(){ ev = null; btn.hidden = true; }); }
+      else { dica.hidden = false; }
+    });
+  })();
+</script>
+</body>
+</html>
