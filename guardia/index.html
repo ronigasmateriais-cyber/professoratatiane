@@ -1,0 +1,87 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Guardiã Maria da Penha – Serrana (teste v3)</title><style>
+:root{--r:#5b2a86;--r2:#7a3fb0;--l:#f3eafb;--v:#d62839;--ok:#1e8e5a;--c:#6b6275}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:system-ui,sans-serif;background:#ece4f4;color:#241a2e;display:flex;justify-content:center}
+.app{width:100%;max-width:440px;min-height:100vh;background:#fff;display:flex;flex-direction:column}
+.demo{background:#fff6dd;color:#7a5a00;font-size:11px;text-align:center;padding:6px}
+header{background:linear-gradient(135deg,var(--r),var(--r2));color:#fff;padding:14px 16px}
+header h1{font-size:17px}header p{font-size:12px;opacity:.85;margin-top:2px}
+main{flex:1;padding:16px;padding-bottom:90px}
+nav{position:sticky;bottom:0;display:flex;background:#fff;border-top:1px solid #e5dcee;margin-top:auto}
+nav button{flex:1;border:0;background:none;padding:10px 2px 14px;font-size:12px;color:var(--c)}
+nav button span{display:block;font-size:22px}nav button.on{color:var(--r);font-weight:700}
+.sw{display:flex;flex-direction:column;align-items:center;margin:8px 0 18px}
+.sos{width:190px;height:190px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#ff5a6a,var(--v));color:#fff;font-size:34px;font-weight:800;box-shadow:0 0 0 10px #d6283922,0 0 0 22px #d628390f;position:relative;overflow:hidden;touch-action:manipulation}
+.sos small{display:block;font-size:12px;font-weight:500;margin-top:4px}
+.fill{position:absolute;left:0;bottom:0;width:100%;height:0;background:#8e1020;opacity:.55}
+.hint{font-size:12.5px;color:var(--c);text-align:center;margin-top:14px;max-width:290px}
+.card{background:var(--l);border-radius:14px;padding:14px;margin-bottom:12px}.card h3{font-size:14px;margin-bottom:6px}.card p{font-size:13px;color:#4a4055;line-height:1.5}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:13px;font-weight:700;font-size:14px;background:var(--r);color:#fff;margin-top:8px;text-align:center;text-decoration:none}
+.btn.verm{background:var(--v)}.btn.sec{background:#fff;color:var(--r);border:2px solid var(--r)}
+.al{border-left:5px solid var(--v);background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 2px 10px #0001}.al.at{border-color:#d49000}.al.fim{border-color:var(--ok);opacity:.8}
+.al h4{font-size:14px}.al p{font-size:12.5px;color:var(--c);margin-top:3px}
+.ov{position:fixed;inset:0;background:#2a0f3dcc;display:none;align-items:center;justify-content:center;padding:20px;z-index:10}.ov.on{display:flex}
+.md{background:#fff;border-radius:18px;padding:22px;width:100%;max-width:380px;text-align:center}.md h2{color:var(--v);font-size:20px;margin-bottom:6px}.md p{font-size:13.5px;color:#4a4055;line-height:1.5}
+.st{display:flex;gap:10px;text-align:left;padding:7px 0;font-size:13px;align-items:center}.st i{width:22px;height:22px;border-radius:50%;background:#e9e0f1;display:flex;align-items:center;justify-content:center;font-size:12px;font-style:normal;flex:none}.st.ok i{background:var(--ok);color:#fff}
+.big{font-size:56px;font-weight:800;color:var(--v);margin:8px 0}
+.bar{height:14px;background:#e9e0f1;border-radius:7px;overflow:hidden;margin:8px 0}.bar div{height:100%;width:0;background:var(--ok)}
+</style></head><body><div class="app">
+<div class="demo">PROTÓTIPO DE TESTE v3 — nenhum alerta real é enviado. Em emergência ligue 153.</div>
+<header><h1>🛡️ Guardiã Maria da Penha</h1><p>Serrana-SP · Proteção à mulher com a Guarda Municipal</p></header>
+<main id="main"></main>
+<nav><button id="b1" onclick="aba('sos')"><span>🆘</span>Socorro</button><button id="b2" onclick="aba('cen')"><span>🚓</span>Central da Guarda</button></nav>
+</div><div class="ov" id="ov"><div class="md" id="md"></div></div>
+<script>
+var S={aba:'sos',al:[],watch:null,cd:null,shk:[],ev:{m:0,o:0,a:0},f:0,pk:0,t0:Date.now()};
+function $(i){return document.getElementById(i)}
+function aba(a){S.aba=a;render()}
+function render(){$('b1').className=S.aba=='sos'?'on':'';$('b2').className=S.aba=='cen'?'on':'';$('main').innerHTML=S.aba=='sos'?telaSos():telaCen();bind()}
+function telaSos(){var a=S.al[0],s='';
+ if(a)s='<div class="card" style="border-left:5px solid '+(a.st=='fim'?'#1e8e5a':a.st=='at'?'#d49000':'#d62839')+';background:#fff"><h3>'+(a.st=='novo'?'🔴 Alerta recebido pela Guarda':a.st=='at'?'🟠 Viatura a caminho':'🟢 Atendimento encerrado')+'</h3><p>'+gpsTxt(a)+'</p></div>';
+ var ios=/iPhone|iPad/.test(navigator.userAgent)&&window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission=='function';
+ return s+'<div class="card"><h3>🧪 Sacudir (sempre ligado)</h3><p id="veredito">Sacuda o celular agora…</p><div class="bar"><div id="barra"></div></div><p id="diag" style="font-size:12px"></p>'+(ios?'<button class="btn" onclick="liberaIos()">Liberar sensor (iPhone)</button>':'')+'</div>'
+ +'<div class="sw"><button class="sos" id="sos"><div class="fill" id="fill"></div><span style="position:relative">SOS<small>segure 2 segundos</small></span></button><p class="hint">Ao acionar, a Guarda Municipal recebe seu nome e sua localização na hora.</p></div>'
+ +'<a class="btn verm" href="tel:153">📞 Ligar 153 – Guarda Municipal</a><a class="btn sec" href="tel:180">📞 Ligar 180 – Central da Mulher</a>'}
+function telaCen(){var h='<h2 style="font-size:16px;margin-bottom:10px">Alertas recebidos</h2>';
+ if(!S.al.length)h+='<p style="text-align:center;color:#6b6275;padding:30px 10px;font-size:13px">Nenhum alerta ainda. Aperte o SOS na aba Socorro.</p>';
+ S.al.forEach(function(a,i){var t=a.st=='novo'?'NOVO':a.st=='at'?'VIATURA A CAMINHO':'ENCERRADO';
+  h+='<div class="al '+a.st+'"><h4>🆘 '+a.nome+' — '+t+'</h4><p>'+a.bairro+' · '+a.hora+'</p><p>'+gpsTxt(a)+'</p>'+(a.st=='novo'?'<button class="btn verm" onclick="desp('+i+')">🚓 Enviar viatura</button>':'')+(a.st=='at'?'<button class="btn" onclick="enc('+i+')">✅ Encerrar atendimento</button>':'')+'</div>'});
+ return h}
+function desp(i){S.al[i].st='at';render()}
+function enc(i){S.al[i].st='fim';if(S.watch!=null){navigator.geolocation.clearWatch(S.watch);S.watch=null}render()}
+function gpsTxt(a){if(!a.gps)return '📍 Procurando localização…';if(a.gps.erro)return '📍 GPS indisponível (permita a localização)';var g=a.gps;return '📍 GPS ao vivo: '+g.lat.toFixed(5)+', '+g.lng.toFixed(5)+' (±'+g.acc+' m) · <a href="https://www.google.com/maps?q='+g.lat+','+g.lng+'" target="_blank">abrir no mapa</a>'}
+var hold=null,t0=0;
+function bind(){var b=$('sos');if(!b)return;var f=$('fill');
+ function ini(e){e.preventDefault();t0=Date.now();hold=setInterval(function(){var p=Math.min(1,(Date.now()-t0)/2000);f.style.height=(p*100)+'%';if(p>=1){fim();sos()}},40)}
+ function fim(){clearInterval(hold);hold=null;f.style.height='0'}
+ b.addEventListener('pointerdown',ini);['pointerup','pointerleave','pointercancel'].forEach(function(ev){b.addEventListener(ev,fim)})}
+function sos(){if(S.cd){clearInterval(S.cd);S.cd=null}
+ var al={nome:'Maria (exemplo)',bairro:'Jardim Alto da Serra',hora:'agora',st:'novo'};S.al.unshift(al);if(navigator.vibrate)navigator.vibrate([200,100,200]);
+ var p=['Localização capturada','Alerta enviado à Central da Guarda','Contatos de confiança avisados','Viatura sendo acionada'];
+ $('md').innerHTML='<h2>🆘 SOS ACIONADO</h2><p>Fique em local seguro. A ajuda está a caminho.</p><div style="margin:12px 0" id="stp">'+p.map(function(x){return '<div class="st"><i>·</i>'+x+'</div>'}).join('')+'</div><p id="gi" style="font-size:12px;margin-bottom:6px">📍 Obtendo sua localização…</p><a class="btn verm" href="tel:153">📞 Ligar 153 agora</a><button class="btn sec" onclick="fechar()">Fechar</button>';
+ $('ov').classList.add('on');startGps(al);
+ [].forEach.call(document.querySelectorAll('#stp .st'),function(e,i){setTimeout(function(){e.classList.add('ok');e.querySelector('i').textContent='✓'},500+i*700)})}
+function fechar(){$('ov').classList.remove('on');render()}
+function startGps(al){if(!navigator.geolocation){al.gps={erro:1};return}if(S.watch!=null)navigator.geolocation.clearWatch(S.watch);
+ S.watch=navigator.geolocation.watchPosition(function(p){al.gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy)};var e=$('gi');if(e)e.innerHTML=gpsTxt(al)+'<br>Enviando para a Guarda em tempo real'},function(){al.gps={erro:1};var e=$('gi');if(e)e.textContent=gpsTxt(al)},{enableHighAccuracy:true,maximumAge:0,timeout:15000})}
+function contagem(){if(S.cd||$('ov').classList.contains('on'))return;var n=5;
+ function tela(){$('md').innerHTML='<h2>🆘 Enviando SOS em…</h2><div class="big">'+n+'</div><p>Foi um engano? Cancele agora.</p><button class="btn" onclick="cancelar()">CANCELAR</button>'}
+ tela();$('ov').classList.add('on');if(navigator.vibrate)navigator.vibrate([300,100,300]);
+ S.cd=setInterval(function(){n--;if(n<=0){sos()}else{tela()}},1000)}
+function cancelar(){clearInterval(S.cd);S.cd=null;$('ov').classList.remove('on')}
+var LIM=3;
+function feed(f){var n=Date.now();S.f=f;if(f>S.pk)S.pk=f;
+ if(f>LIM){var k=S.shk;if(!k.length||n-k[k.length-1]>250)k.push(n);S.shk=k.filter(function(t){return n-t<3000});if(S.shk.length>=3){S.shk=[];contagem()}}}
+function onMotion(e){S.ev.m++;var l=e.acceleration,g=e.accelerationIncludingGravity,f=0;
+ if(l&&(l.x!=null||l.y!=null||l.z!=null)){f=Math.sqrt((l.x||0)*(l.x||0)+(l.y||0)*(l.y||0)+(l.z||0)*(l.z||0))}
+ else if(g){f=Math.abs(Math.sqrt((g.x||0)*(g.x||0)+(g.y||0)*(g.y||0)+(g.z||0)*(g.z||0))-9.8)}
+ feed(f)}
+function onOri(e){S.ev.o++}
+function liberaIos(){DeviceMotionEvent.requestPermission().then(function(r){if(r=='granted'){window.addEventListener('devicemotion',onMotion)}})}
+function iniciaSensores(){window.addEventListener('devicemotion',onMotion);window.addEventListener('deviceorientation',onOri)}
+setInterval(function(){var d=$('diag');if(!d)return;var tot=S.ev.m+S.ev.o;
+ d.textContent='Leituras: '+S.ev.m+' | força agora '+S.f.toFixed(1)+' · maior '+S.pk.toFixed(1)+' · dispara acima de '+LIM;
+ var b=$('barra');if(b)b.style.width=Math.min(100,S.f/(LIM*2)*100)+'%';
+ var v=$('veredito');if(v){if(tot>0)v.innerHTML='✅ Sensor funcionando. Sacuda forte 3 vezes seguidas.';else if(Date.now()-S.t0>3000)v.innerHTML='❌ Sem dados do sensor. Abra direto no Chrome.';}},250);
+iniciaSensores();render();
+</script></body></html>
