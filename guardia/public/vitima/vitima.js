@@ -258,7 +258,7 @@
       '<p class="hint">Ao acionar, a base e a viatura da Guarda Municipal recebem sua localização ao vivo, sua foto, a do agressor e o áudio do microfone.</p></div>' +
       '<div class="card"><h3>📳 Sacudir o celular também aciona</h3><p id="veredito">Sacuda forte 3 vezes seguidas. Vai aparecer uma contagem de 5 segundos para cancelar se foi engano.</p><div class="bar"><div id="barra"></div></div><p id="diag" style="font-size:11.5px"></p>' +
       (precisaMov ? '<button class="btn peq" id="libera">Liberar sensor (iPhone)</button>' : '') + '</div></div>' +
-      '<a class="btn verm" href="tel:153">📞 Ligar 153 – Guarda Municipal</a><a class="btn sec" href="tel:180">📞 Ligar 180 – Central da Mulher</a>' +
+      '<a class="btn verm" id="tel153" href="tel:153">📞 Ligar 153 – Guarda Municipal</a><a class="btn sec" href="tel:180">📞 Ligar 180 – Central da Mulher</a>' +
       '<p class="aviso" id="filaTxt" style="margin-top:12px"></p>' +
       '<div class="card" style="margin-top:14px"><h3>Importante</h3><p>Mantenha o Guardiã aberto e a tela desbloqueada durante o alerta: no iPhone, com a tela bloqueada o navegador para de enviar o GPS e o áudio. No iPhone também existe o <b>SOS de Emergência</b>: aperte o botão lateral 5 vezes.</p></div>' +
       '<button class="btn sec peq" id="editar">✏️ Meu cadastro</button>';
@@ -397,8 +397,10 @@
   function atualizaAlerta() {
     var bl = $('blocoAlerta'); if (!bl) return;
     var bs = $('blocoSos');
-    if (!S.al) { bl.innerHTML = ''; if (bs) bs.style.display = ''; return; }
+    var t153 = $('tel153');
+    if (!S.al) { bl.innerHTML = ''; if (bs) bs.style.display = ''; if (t153) t153.style.display = ''; return; }
     if (bs) bs.style.display = 'none';
+    if (t153) t153.style.display = 'none';
     var st = (S.sit && S.sit.status) || 'novo', vtr = S.sit && S.sit.vtr;
     var txt = {
       novo: ['📡', 'Alerta enviado. Aguardando a base confirmar…', '#d62839'],

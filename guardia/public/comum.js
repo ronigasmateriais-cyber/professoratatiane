@@ -286,7 +286,9 @@
     this.c.sub.textContent = 'Acionado às ' + G.hora(a.criado) + ' (' + G.haQuanto(a.criado, agora) + ') · por ' + (a.origem === 'sacudir' ? 'sacudir o celular' : 'botão SOS');
     var p = this.trilha[this.trilha.length - 1];
     if (p) {
+      var primeira = !this.mapa.centrou;
       this.mapa.vitima(p, this.trilha);
+      if (primeira && op.minhaPosicao && op.minhaPosicao()) this.mapa.enquadrar([p, op.minhaPosicao()]);
       var idade = Math.round((agora - (p.r || p.t)) / 1000);
       var cl = G.classePrec(p.acc);
       var link = 'https://www.google.com/maps?q=' + p.lat + ',' + p.lng;
