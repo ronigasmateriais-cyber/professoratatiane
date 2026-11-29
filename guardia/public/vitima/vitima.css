@@ -1,0 +1,16 @@
+.sw{display:flex;flex-direction:column;align-items:center;margin:10px 0 16px}
+.sos{width:200px;height:200px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#ff5a6a,var(--v));color:#fff;font-size:38px;font-weight:800;box-shadow:0 0 0 10px #d6283922,0 0 0 22px #d628390f;position:relative;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:inherit}
+.sos small{display:block;font-size:12.5px;font-weight:500;margin-top:4px}
+.fill{position:absolute;left:0;bottom:0;width:100%;height:0;background:#8e1020;opacity:.55}
+.hint{font-size:12.5px;color:var(--c);text-align:center;margin-top:14px;max-width:300px}
+.bar{height:10px;background:#e9e0f1;border-radius:6px;overflow:hidden;margin:8px 0}.bar div{height:100%;width:0;background:var(--ok);transition:width .15s}
+.ativo{background:var(--v);color:#fff;border-radius:16px;padding:18px;text-align:center;margin-bottom:12px}
+.ativo h2{font-size:22px;margin-bottom:4px}
+.ativo p{font-size:13.5px;opacity:.95}
+.estado{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;border:2px solid var(--borda)}
+.estado .grande{font-size:18px;font-weight:800}
+.item{display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:13.5px;border-bottom:1px solid #f0e8f6}
+.item:last-child{border:0}
+.item i{font-style:normal;font-size:18px;width:24px;text-align:center;flex:none}
+.perm{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eadff3;font-size:14px}
+.perm b{margin-left:auto;font-size:12.5px}

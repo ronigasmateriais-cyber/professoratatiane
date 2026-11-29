@@ -1,0 +1,16 @@
+{
+  "name": "Guardiã Maria da Penha – Serrana",
+  "short_name": "Guardiã",
+  "description": "Botão de socorro com a Guarda Municipal de Serrana-SP",
+  "lang": "pt-BR",
+  "start_url": "/vitima/",
+  "scope": "/vitima/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#5b2a86",
+  "icons": [
+    { "src": "/icones/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icones/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
