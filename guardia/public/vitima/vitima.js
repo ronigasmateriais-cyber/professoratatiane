@@ -120,8 +120,10 @@
       var src = fotos[tipo];
       return '<label class="campo">' + rot + '</label><div class="foto-campo">' +
         (src ? '<img id="prev_' + tipo + '" src="' + src + '" alt="">' : '<div class="foto-vazia" id="prev_' + tipo + '">📷</div>') +
-        '<div style="flex:1"><label class="btn peq" style="margin:0">📷 Tirar foto agora<input type="file" accept="image/*" capture="' + (tipo === 'vitima' ? 'user' : 'environment') + '" id="f_' + tipo + '" style="display:none"></label>' +
-        '<label class="btn peq sec" style="margin:6px 0 0">🖼️ Escolher da galeria<input type="file" accept="image/*" id="g_' + tipo + '" style="display:none"></label>' +
+        '<div style="flex:1">' + (tipo === 'vitima'
+          ? '<label class="btn peq" style="margin:0">📷 Tirar foto agora<input type="file" accept="image/*" capture="user" id="f_' + tipo + '" style="display:none"></label>' +
+            '<label class="btn peq sec" style="margin:6px 0 0">🖼️ Escolher da galeria<input type="file" accept="image/*" id="g_' + tipo + '" style="display:none"></label>'
+          : '<label class="btn peq" style="margin:0">🖼️ Escolher foto<input type="file" accept="image/*" id="g_' + tipo + '" style="display:none"></label>') +
         (src ? '<button class="btn peq" style="background:#eee;color:#555;margin-top:6px" id="rm_' + tipo + '">Remover foto</button>' : '') + '</div></div>';
     }
     return dicaIos + '<h2>' + (S.vit ? 'Meu cadastro' : 'Cadastro (só uma vez)') + '</h2>' +
