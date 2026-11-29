@@ -68,7 +68,7 @@ var mapa = novoMapa("mapa", true), meu = null, pos = null, linha = null, marcas 
 function el(t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; }
 function api(o) { return apiE(o); }
 
-// GPS: manda a posição da moto para o servidor no máximo a cada ~5 s e só quando ela andou (>= 15 m).
+// GPS: com entrega em andamento manda a posição da moto a cada 2 s (igual ao Meu Gás original); sem entrega, a cada 60 s.
 // Parada: manda a cada 30 s. Sem entrega na fila: a cada 60 s (o dono vê onde a moto está).
 // A resposta do GPS já traz a "versão" da fila, então não precisa perguntar de novo.
 var wl = null, temEntrega = true, enviando = false, ultEnv = null, ultEnvT = 0;
@@ -79,7 +79,7 @@ pedeWake();
 function enviaGps(forca) {
   if (!pos || enviando) return;
   var agora = Date.now(), dt = agora - ultEnvT, dm = ultEnv ? kmReta(ultEnv, pos) * 1000 : 1e9;
-  var precisa = forca === true ? dt >= 3000 : temEntrega ? (dm >= 15 && dt >= 4500) || dt >= 30000 : dt >= 60000;
+  var precisa = forca === true ? dt >= 3000 : temEntrega ? dt >= 1900 : dt >= 60000;
   if (!precisa) return;
   enviando = true; ultEnvT = agora; ultEnv = { lat: pos.lat, lng: pos.lng };
   api({ acao: "gps", moto: MOTO, lat: pos.lat, lng: pos.lng }).then(function (r) {

@@ -154,7 +154,7 @@ function leve() {
   }).catch(function () { lent = false; });
 }
 completa();
-setInterval(leve, 4000); // posição da moto a cada 4 s (o motoboy envia a cada ~5 s)
+setInterval(leve, 1000); // posição da moto a cada 1 s (o motoboy envia a cada 2 s), igual ao Meu Gás original
 setInterval(function () { if (!document.hidden) completa(); }, 30000);
 document.addEventListener("visibilitychange", function () { if (!document.hidden) { completa(); leve(); } });
 </script></body></html>
