@@ -74,8 +74,8 @@ input.ent:focus,select.ent:focus{outline:2px solid var(--r2);border-color:var(--
 .servico-erro{font-size:12px;color:var(--v);padding:0 16px}
 .servico-erro:empty{display:none}
 .notif{border-radius:14px;padding:14px;margin-bottom:12px;font-size:13px;line-height:1.5}
-.notif b{display:block;font-size:14px;margin-bottom:4px}
-.notif span{display:block;color:#4a4055}
+.notif>b{display:block;font-size:14px;margin-bottom:4px}
+.notif>span{display:block;color:#4a4055}
 .notif ol{margin:6px 0 0 20px;color:#4a4055}
 .notif.pendente{background:#fff6dd;border:2px solid var(--at)}
 .notif.alerta{background:#fff0f1;border:2px solid #f2b8bf}

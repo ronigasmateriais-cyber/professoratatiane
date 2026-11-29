@@ -148,7 +148,7 @@ async function enviarPara(aparelhos: any[], msg: Envio) {
   await Promise.allSettled(
     aparelhos.map(async (ap) => {
       try {
-        await webpush.sendNotification(ap.sub, corpo, { TTL: 3600, urgency: "high", topic: msg.tag.slice(0, 32).replace(/[^A-Za-z0-9_-]/g, "") || undefined, timeout: 8000 })
+        await webpush.sendNotification(ap.sub, corpo, { TTL: 12 * 3600, urgency: "high", topic: msg.tag.slice(0, 32).replace(/[^A-Za-z0-9_-]/g, "") || undefined, timeout: 8000 })
         enviados++
       } catch (e: any) {
         const st = e && e.statusCode

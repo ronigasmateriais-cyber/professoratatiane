@@ -299,7 +299,7 @@
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(this.m);
     this.rastro = L.polyline([], { color: '#d62839', weight: 4, opacity: 0.7 }).addTo(this.m);
     var self = this;
-    setTimeout(function () { self.m.invalidateSize(); }, 200);
+    setTimeout(function () { if (!self.removido) self.m.invalidateSize(); }, 200);
   };
   G.Mapa.prototype.vitima = function (p, trilha) {
     if (!this.ok || !p) return;
@@ -312,14 +312,14 @@
       this.circ.setLatLng(ll); this.circ.setRadius(p.acc || 10); this.mk.setLatLng(ll);
     }
     if (trilha) this.rastro.setLatLngs(trilha.map(function (q) { return [q.lat, q.lng]; }));
-    if (!this.centrou) { this.m.setView(ll, 17); this.centrou = true; }
+    if (!this.centrou) { this.m.setView(ll, 17, { animate: false }); this.centrou = true; }
   };
   G.Mapa.prototype.centrar = function (p, z) { if (this.ok && p) this.m.setView([p.lat, p.lng], z || 17); };
   G.Mapa.prototype.enquadrar = function (pts) {
     if (!this.ok) return;
-    pts = pts.filter(Boolean);
-    if (pts.length === 1) this.m.setView([pts[0].lat, pts[0].lng], 16);
-    else if (pts.length > 1) this.m.fitBounds(pts.map(function (q) { return [q.lat, q.lng]; }), { padding: [40, 40], maxZoom: 17 });
+    pts = pts.filter(function (q) { return q && q.lat != null && q.lng != null && q.emServico !== false; });
+    if (pts.length === 1) this.m.setView([pts[0].lat, pts[0].lng], 16, { animate: false });
+    else if (pts.length > 1) this.m.fitBounds(pts.map(function (q) { return [q.lat, q.lng]; }), { padding: [40, 40], maxZoom: 17, animate: false });
   };
   G.Mapa.prototype.viaturasNoMapa = function (lista, minha) {
     if (!this.ok) return;
@@ -355,7 +355,7 @@
     });
     Object.keys(this.alMk).forEach(function (k) { if (!vistos[k]) { self.m.removeLayer(self.alMk[k]); delete self.alMk[k]; } });
   };
-  G.Mapa.prototype.destruir = function () { if (this.ok) this.m.remove(); };
+  G.Mapa.prototype.destruir = function () { if (this.ok && !this.removido) { this.removido = true; this.m.stop && this.m.stop(); this.m.remove(); } };
 
   // ---- player de áudio em ordem ----
   G.PlayerAudio = function (el, token, aid) {

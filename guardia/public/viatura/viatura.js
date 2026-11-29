@@ -87,7 +87,7 @@
   function telaEspera() {
     if (S.painel) { S.painel.fechar(); S.painel = null; }
     S.aberto = null; S.centrou = false;
-    $('main').innerHTML = (!G.alarmeAtivo ? '<div class="card" id="avisoAlarme" style="background:#fff6dd"><h3>🔔 Ative o alarme</h3><p>Toque para o celular poder tocar o alarme quando a base enviar uma ocorrência. Deixe o app aberto e o volume alto.</p><button class="btn lar" id="ativa2">Ativar alarme</button></div>' : '') +
+    $('main').innerHTML = (!G.alarmeAtivo && emServico() ? '<div class="card" id="avisoAlarme" style="background:#fff6dd"><h3>🔔 Ative o alarme</h3><p>Toque para o celular poder tocar o alarme quando a base enviar uma ocorrência. Deixe o app aberto e o volume alto.</p><button class="btn lar" id="ativa2">Ativar alarme</button></div>' : '') +
       '<div id="notif"></div>' +
       (emServico()
         ? '<div class="card" style="text-align:center"><h3>✅ Aguardando ocorrências</h3><p>Quando a base enviar um alerta para <b>' + esc(S.sessao.vtr) + '</b>, ele abre aqui com alarme — e chega notificação mesmo com o app fechado.</p><p id="minhaPos" class="aviso">Obtendo sua posição…</p></div>'
