@@ -1,4 +1,4 @@
-# Cópia do Meu Gás sem a promoção do botijão de brinde.
+# Meu Gás: app de pedido e entrega de gás.
 # Usa o mesmo sistema (clientes, pedidos e entregas) do Meu Gás original.
 [build]
   publish = "."

@@ -29,7 +29,7 @@ button.verde{background:#16a34a}
 </head>
 <body>
 <div class="wrap">
-  <h1>Meu Gás — painel do Roni</h1>
+  <h1>Meu Gás — painel</h1>
   <div class="erro" id="msgErro" hidden></div>
   <div class="ok" id="msgOk" hidden></div>
 
@@ -113,7 +113,7 @@ button.verde{background:#16a34a}
     api({ acao: "cadastrar", nome: $("#cNome").value, telefone: $("#cTel").value, endereco: $("#cEnd").value,
           bairro: $("#cBairro").value, codigoIndicacao: "", compra: $("#cCompra").checked })
     .then(function(d){
-      var texto = "Oi " + d.cliente.nome.split(" ")[0] + ", aqui é a Roni Gás! Seu cadastro no Meu Gás está pronto. Para pedir seu gás e acompanhar a entrega, use: " + location.origin;
+      var texto = "Oi " + d.cliente.nome.split(" ")[0] + ", aqui é do Meu Gás! Seu cadastro no Meu Gás está pronto. Para pedir seu gás e acompanhar a entrega, use: " + location.origin;
       res.appendChild(el("div", (d.jaExistia ? "Já estava cadastrado. " : "Cadastrado!"), "ok"));
       var a = el("a", "Enviar mensagem no WhatsApp"); a.href = "https://wa.me/55" + d.telefone + "?text=" + encodeURIComponent(texto); a.target = "_blank";
       a.style.cssText = "display:block;text-align:center;background:#16a34a;color:#fff;padding:12px;border-radius:10px;font-weight:700;text-decoration:none";

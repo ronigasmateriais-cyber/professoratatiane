@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>Acompanhe seu gás — Roni Gás</title><meta name="theme-color" content="#0b1f3a"><meta name="robots" content="noindex">
+<title>Acompanhe seu gás — Meu Gás</title><meta name="theme-color" content="#0b1f3a"><meta name="robots" content="noindex">
 <link rel="icon" href="/icon-192.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -18,14 +18,14 @@ h1{font-size:22px;margin:0 0 4px}.sub{color:#5b6b82;margin:0 0 12px}
 .btn{display:block;text-align:center;background:#1fa855;color:#fff;font-weight:800;font-size:18px;border-radius:14px;padding:15px;text-decoration:none;margin-top:14px}
 .passos{display:flex;gap:6px;margin:12px 0}.passos span{flex:1;text-align:center;font-size:12px;padding:6px 2px;border-radius:8px;background:#eef2f8;color:#5b6b82}.passos .on{background:#ff7a00;color:#fff;font-weight:700}.passos .ok{background:#1fa855;color:#fff}
 </style><style id="c"></style></head><body>
-<header><img src="/logo.png" alt=""><div><b>Roni Gás</b><small>Acompanhe seu gás</small></div></header>
+<header><img src="/logo.png" alt=""><div><b>Meu Gás</b><small>Acompanhe seu gás</small></div></header>
 <div id="mapa"><button id="seg" type="button">Seguindo a moto ✓</button></div>
 <div class="painel">
   <h1 id="tit">Carregando…</h1><p class="sub" id="sub"></p>
   <div class="passos"><span id="p1">Pedido recebido</span><span id="p2">A caminho</span><span id="p3">Entregue</span></div>
   <div id="chips"></div>
   <div id="upd"></div>
-  <a class="btn" id="zap" href="https://wa.me/5516992058917" target="_blank" rel="noopener">Falar com a Roni Gás</a>
+  <a class="btn" id="zap" href="https://wa.me/5516992058917" target="_blank" rel="noopener">Falar no WhatsApp</a>
 </div>
 <script>
 document.getElementById("c").textContent = CSS_MAPA;
@@ -116,16 +116,16 @@ function termina(msgTit, msgSub, n) {
 function completa() {
   if (acabou) return Promise.resolve();
   return chamaApiGet("/api/ent?id=" + encodeURIComponent(id)).then(function (d) {
-    if (d.erro) { $("tit").textContent = "Entrega não encontrada"; $("sub").textContent = "Confira o link ou chame a Roni Gás."; acabou = true; return; }
+    if (d.erro) { $("tit").textContent = "Entrega não encontrada"; $("sub").textContent = "Confira o link ou chame a gente no WhatsApp."; acabou = true; return; }
     dest = d.destino; nome = d.cliente; endereco = d.endereco; naFrente = d.naFrente; status = d.status; desenhaAntes(d.antes || []);
     if (!mCasa) mCasa = L.marker([dest.lat, dest.lng], { icon: casaIcon("🏠") }).addTo(mapa);
     if (d.status === "entregue") return termina("Gás entregue! ✅", "Obrigado, " + nome + "! Até a próxima.", 4);
-    if (d.status === "cancelada") return termina("Entrega cancelada", "Fale com a Roni Gás pelo botão abaixo.", 0);
+    if (d.status === "cancelada") return termina("Entrega cancelada", "Fale com a gente pelo botão abaixo.", 0);
     caminho = d.status === "caminho"; passos(caminho ? 2 : 1);
     $("tit").textContent = caminho ? nome + ", seu gás está a caminho!" : nome + ", seu pedido está na fila";
     $("sub").textContent = endereco;
     if (d.posicao) aplicaPosicao(d.posicao, d.idade);
-    else if (caminho && !mMoto && !saiu) { // sem GPS ainda: a motinha aparece saindo da Roni Gás e já traça a rota até a casinha
+    else if (caminho && !mMoto && !saiu) { // sem GPS ainda: a motinha aparece saindo da loja e já traça a rota até a casinha
       saiu = true; acharEndereco("Rua Antônio dos Santos Chavans, 124").then(function (p) { if (p && !mMoto && !acabou) aplicaPosicao(p, 0); });
     }
     else if (!centrou) mapa.setView([dest.lat, dest.lng], 16);

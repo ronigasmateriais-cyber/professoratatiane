@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>Entregador — Roni Gás</title><meta name="theme-color" content="#ffc400"><meta name="robots" content="noindex">
+<title>Entregador — Meu Gás</title><meta name="theme-color" content="#ffc400"><meta name="robots" content="noindex">
 <link rel="icon" href="/icon-192.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -33,7 +33,7 @@ document.getElementById("c").textContent = CSS_MAPA;
 var $ = function (i) { return document.getElementById(i); };
 var h = location.hash.slice(1).split("&"), K = h[0] || "", MOTO = ((h.filter(function (x) { return x.indexOf("moto=") === 0; })[0]) || "moto=1").slice(5);
 var MOTOS_ATIVAS = ["1"]; // para reativar a Moto 2: troque por ["1", "2"]
-$("cab").textContent = "Moto " + MOTO + " — Roni Gás";
+$("cab").textContent = "Moto " + MOTO + " — Meu Gás";
 var mapa = novoMapa("mapa", true), meu = null, pos = null, linha = null, marcas = [], ultRota = "";
 
 function el(t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; }
@@ -46,7 +46,7 @@ function pedeWake() {
 }
 pedeWake();
 function enviaGps() {
-  if (/RoniGasApp/.test(navigator.userAgent)) { $("gps").innerHTML = '<span class="ok">● GPS ligado — clientes veem a moto</span>'; return; }
+  if (/GasApp/.test(navigator.userAgent)) { $("gps").innerHTML = '<span class="ok">● GPS ligado — clientes veem a moto</span>'; return; }
   if (!pos || enviando || !temEntrega) return;
   enviando = true;
   api({ acao: "gps", v: 2, moto: MOTO, lat: pos.lat, lng: pos.lng }).then(function (r) {
@@ -97,7 +97,7 @@ if (CELULAR && navigator.geolocation) {
   function () { $("gps").innerHTML = '<span class="er">Libere a LOCALIZAÇÃO para este site</span>'; },
   { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
   setInterval(enviaGps, 2000);
-  setInterval(function () { if (!wl) pedeWake(); if (temEntrega && ultFix && !/RoniGasApp/.test(navigator.userAgent) && Date.now() - ultFix > 12000) $("gps").innerHTML = '<span class="er">⚠ GPS parado — deixe esta tela ABERTA e LIGADA</span>'; }, 4000);
+  setInterval(function () { if (!wl) pedeWake(); if (temEntrega && ultFix && !/GasApp/.test(navigator.userAgent) && Date.now() - ultFix > 12000) $("gps").innerHTML = '<span class="er">⚠ GPS parado — deixe esta tela ABERTA e LIGADA</span>'; }, 4000);
 } else { // computador: só VISUALIZA. A posição da moto vem do celular do entregador (nunca manda a posição do computador)
   $("gps").innerHTML = "Visualizando no computador — a posição vem do celular do entregador";
   var vis = function () {
