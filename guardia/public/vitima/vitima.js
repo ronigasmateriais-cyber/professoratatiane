@@ -120,7 +120,8 @@
       var src = fotos[tipo];
       return '<label class="campo">' + rot + '</label><div class="foto-campo">' +
         (src ? '<img id="prev_' + tipo + '" src="' + src + '" alt="">' : '<div class="foto-vazia" id="prev_' + tipo + '">📷</div>') +
-        '<div style="flex:1"><label class="btn peq sec" style="margin:0">Escolher / tirar foto<input type="file" accept="image/*" id="f_' + tipo + '" style="display:none"></label>' +
+        '<div style="flex:1"><label class="btn peq" style="margin:0">📷 Tirar foto agora<input type="file" accept="image/*" capture="' + (tipo === 'vitima' ? 'user' : 'environment') + '" id="f_' + tipo + '" style="display:none"></label>' +
+        '<label class="btn peq sec" style="margin:6px 0 0">🖼️ Escolher da galeria<input type="file" accept="image/*" id="g_' + tipo + '" style="display:none"></label>' +
         (src ? '<button class="btn peq" style="background:#eee;color:#555;margin-top:6px" id="rm_' + tipo + '">Remover foto</button>' : '') + '</div></div>';
     }
     return dicaIos + '<h2>' + (S.vit ? 'Meu cadastro' : 'Cadastro (só uma vez)') + '</h2>' +
@@ -168,7 +169,7 @@
   function ligaCadastro() {
     novasFotos = {};
     ['agressor', 'vitima'].forEach(function (tipo) {
-      var inp = $('f_' + tipo); if (!inp) return;
+      [$('f_' + tipo), $('g_' + tipo)].forEach(function (inp) { if (!inp) return;
       inp.onchange = function () {
         var f = inp.files && inp.files[0]; if (!f) return;
         comprimir(f).then(function (d) {
@@ -177,6 +178,7 @@
           img.id = 'prev_' + tipo; img.src = d; p.parentNode.replaceChild(img, p);
         }).catch(function () { $('c_erro').textContent = 'Não consegui ler essa foto. Tente outra.'; });
       };
+      });
       var rm = $('rm_' + tipo);
       if (rm) rm.onclick = function () { novasFotos[tipo] = null; var p = $('prev_' + tipo), dv = document.createElement('div'); dv.className = 'foto-vazia'; dv.id = 'prev_' + tipo; dv.textContent = '📷'; p.parentNode.replaceChild(dv, p); rm.remove(); };
     });
