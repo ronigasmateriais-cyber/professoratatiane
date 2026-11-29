@@ -65,3 +65,19 @@ input.ent:focus,select.ent:focus{outline:2px solid var(--r2);border-color:var(--
 .rotulo-mapa{background:#fff;border:0;border-radius:6px;padding:2px 6px;font-weight:700;font-size:11px;box-shadow:0 1px 4px #0003}
 .status-net{font-size:11.5px}
 .ok-t{color:var(--ok)}.ruim-t{color:var(--v)}
+.servico{display:block;width:100%;border:0;padding:14px 16px;text-align:left;cursor:pointer;font-family:inherit;color:#fff}
+.servico .s1{display:block;font-size:17px;font-weight:800;letter-spacing:.2px}
+.servico .s2{display:block;font-size:12.5px;margin-top:3px;opacity:.95}
+.servico.on{background:#1e8e5a}
+.servico.off{background:#5e5868}
+.servico-nome{display:block;width:100%;border:0;background:#e3f4ea;color:#14603c;font-size:12.5px;padding:6px 16px;text-align:left;font-family:inherit;cursor:pointer}
+.servico-erro{font-size:12px;color:var(--v);padding:0 16px}
+.servico-erro:empty{display:none}
+.notif{border-radius:14px;padding:14px;margin-bottom:12px;font-size:13px;line-height:1.5}
+.notif b{display:block;font-size:14px;margin-bottom:4px}
+.notif span{display:block;color:#4a4055}
+.notif ol{margin:6px 0 0 20px;color:#4a4055}
+.notif.pendente{background:#fff6dd;border:2px solid var(--at)}
+.notif.alerta{background:#fff0f1;border:2px solid #f2b8bf}
+.notif.ok{background:#e3f4ea;border:2px solid #9fd6b8}
+.equipe div{padding:3px 0}

@@ -112,6 +112,180 @@
   G.ehIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   G.ehApp = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
+
+  // ---- identificador deste aparelho ----
+  G.uuid = function () {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var a = crypto.getRandomValues(new Uint8Array(16)); a[6] = (a[6] & 15) | 64; a[8] = (a[8] & 63) | 128;
+    var h = Array.prototype.map.call(a, function (x) { return (x + 256).toString(16).slice(1); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  };
+  G.aparelhoId = function () {
+    var id = G.ler('gv4_aparelho');
+    if (!id) { id = G.uuid(); G.gravar('gv4_aparelho', id); }
+    return id;
+  };
+  // envia ao servidor o estado deste aparelho (inscrição push, em serviço, nome do guarda)
+  G.salvarAparelho = function (token, dados) {
+    var corpo = { aparelho: G.aparelhoId() };
+    for (var k in dados) corpo[k] = dados[k];
+    return G.api('aparelho', { token: token, corpo: corpo });
+  };
+
+  // ---- notificações (Web Push) ----
+  G.pushSuportado = function () { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; };
+  // 'ok' | 'pendente' | 'negado' | 'ios-instalar' | 'sem-suporte'
+  G.pushEstado = function () {
+    if (G.ehIphone && !G.ehApp) return 'ios-instalar';
+    if (!G.pushSuportado()) return 'sem-suporte';
+    if (Notification.permission === 'denied') return 'negado';
+    if (Notification.permission === 'granted' && G.ler('gv4_push_ok')) return 'ok';
+    return 'pendente';
+  };
+  function chaveBin(b64) {
+    var pad = '='.repeat((4 - (b64.length % 4)) % 4);
+    var raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function registroSw() {
+    return navigator.serviceWorker.getRegistration('/').then(function (r) {
+      return r || navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    }).then(function () { return navigator.serviceWorker.ready; });
+  }
+  // Só chame dentro do toque de um botão (no iPhone é obrigatório).
+  G.ativarPush = function (token) {
+    if (!G.pushSuportado()) return Promise.reject({ erro: 'Este navegador não recebe notificações.' });
+    var pedido;
+    try { pedido = Notification.requestPermission(); } catch (e) { pedido = new Promise(function (ok) { Notification.requestPermission(ok); }); }
+    return Promise.resolve(pedido).then(function (perm) {
+      if (perm !== 'granted') return Promise.reject({ erro: perm === 'denied' ? 'negado' : 'Permissão não concedida.' });
+      return Promise.all([registroSw(), G.api('push/chave')]);
+    }).then(function (r) {
+      var reg = r[0], chave = r[1].chave;
+      if (!chave) return Promise.reject({ erro: 'Notificações ainda não configuradas no servidor.' });
+      return reg.pushManager.getSubscription().then(function (sub) {
+        // se a chave do servidor mudou, refaz a inscrição
+        var mesma = sub && sub.options && sub.options.applicationServerKey &&
+          btoa(String.fromCharCode.apply(null, new Uint8Array(sub.options.applicationServerKey))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') === chave;
+        if (sub && (mesma || !sub.options || !sub.options.applicationServerKey)) return sub;
+        return (sub ? sub.unsubscribe() : Promise.resolve()).then(function () {
+          return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveBin(chave) });
+        });
+      });
+    }).then(function (sub) {
+      return G.salvarAparelho(token, { sub: sub.toJSON ? sub.toJSON() : sub });
+    }).then(function (r) { G.gravar('gv4_push_ok', 1); return r; });
+  };
+  // Ao abrir o app: se já tinha permissão, reenvia a inscrição (ela pode ter sido renovada).
+  G.renovarPush = function (token) {
+    if (!G.pushSuportado() || Notification.permission !== 'granted') return Promise.resolve(null);
+    return navigator.serviceWorker.getRegistration('/').then(function (reg) {
+      return reg ? reg.pushManager.getSubscription() : null;
+    }).then(function (sub) {
+      if (!sub) { G.gravar('gv4_push_ok', null); return null; }
+      return G.salvarAparelho(token, { sub: sub.toJSON ? sub.toJSON() : sub }).then(function (r) { G.gravar('gv4_push_ok', 1); return r; });
+    }).catch(function () { return null; });
+  };
+  // Mensagens do service worker (toque na notificação, push chegando com a tela aberta)
+  G.aoMensagemSw = function (fn) {
+    if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data) fn(e.data); });
+  };
+  G.alertaDaUrl = function () {
+    var m = location.search.match(/[?&]alerta=([0-9a-f-]{36})/);
+    if (m && history.replaceState) history.replaceState(null, '', location.pathname);
+    return m ? m[1] : null;
+  };
+
+  // Cartão "Ativar notificações" (o pedido de permissão só acontece no toque)
+  // op: {token, texto: 'o que este celular vai receber'}
+  G.cartaoNotificacao = function (el, op) {
+    if (!el) return;
+    var est = G.pushEstado();
+    var h;
+    if (est === 'ok') {
+      h = '<div class="notif ok"><b>🔔 Notificações ativas neste celular</b><span>' + G.esc(op.texto) + '</span>' +
+        '<div class="linha"><button class="btn peq sec" data-n="testar">Enviar um teste</button><button class="btn peq sec" data-n="ativar">Ativar de novo</button></div><p class="aviso" data-n="msg"></p></div>';
+    } else if (est === 'ios-instalar') {
+      h = '<div class="notif alerta"><b>📲 iPhone: instale o app para receber notificações</b>' +
+        '<span>No iPhone (iOS 16.4 ou mais novo) as notificações só chegam com o app na Tela de Início:</span>' +
+        '<ol><li>Abra este endereço no <b>Safari</b>.</li><li>Toque em <b>Compartilhar</b> (quadrado com seta para cima).</li><li>Toque em <b>Adicionar à Tela de Início</b>.</li><li>Abra pelo ícone novo e toque em <b>Ativar notificações</b>.</li></ol></div>';
+    } else if (est === 'negado') {
+      h = '<div class="notif alerta"><b>🔕 Notificações bloqueadas neste celular</b>' +
+        '<span>' + (G.ehIphone ? 'Abra <b>Ajustes → Notificações</b>, procure o app e ligue <b>Permitir Notificações</b>.' : 'Toque no cadeado ao lado do endereço (ou em Configurações do site) → <b>Notificações → Permitir</b>. Depois volte aqui.') + '</span>' +
+        '<button class="btn peq" data-n="ativar">Tentar de novo</button><p class="aviso" data-n="msg"></p></div>';
+    } else if (est === 'sem-suporte') {
+      h = '<div class="notif alerta"><b>⚠️ Este navegador não recebe notificações</b><span>Use o Chrome no Android, ou o Safari no iPhone com o app na Tela de Início.</span></div>';
+    } else {
+      h = '<div class="notif pendente"><b>🔔 Receba avisos com o app fechado</b><span>' + G.esc(op.texto) + '</span>' +
+        '<button class="btn" data-n="ativar">🔔 Ativar notificações</button><p class="aviso" data-n="msg"></p></div>';
+    }
+    el.innerHTML = h;
+    var q = function (n) { return el.querySelector('[data-n=' + n + ']'); };
+    if (q('ativar')) q('ativar').onclick = function () {
+      var b = this; b.disabled = true; q('msg').textContent = 'Ativando…';
+      G.ativarPush(op.token).then(function () { G.cartaoNotificacao(el, op); if (op.mudou) op.mudou(); })
+        .catch(function (e) {
+          b.disabled = false;
+          if (e && e.erro === 'negado') { G.cartaoNotificacao(el, op); return; }
+          q('msg').textContent = (e && e.erro) || 'Não foi possível ativar. Verifique a internet e tente de novo.';
+        });
+    };
+    if (q('testar')) q('testar').onclick = function () {
+      q('msg').textContent = 'Enviando…';
+      G.api('push/teste', { token: op.token, corpo: { aparelho: G.aparelhoId() } })
+        .then(function () { q('msg').textContent = 'Teste enviado. A notificação deve aparecer em alguns segundos.'; })
+        .catch(function (e) { q('msg').textContent = (e && e.erro) || 'Sem internet.'; });
+    };
+  };
+
+  // ---- botão grande "EM SERVIÇO / DE FOLGA" (base e viatura) ----
+  // op: {perfil:'base'|'viatura', token, aoMudar(emServico)}
+  G.Servico = function (el, op) {
+    this.el = el; this.op = op;
+    this.k = 'gv4_servico_' + op.perfil;
+    var salvo = G.ler(this.k);
+    this.emServico = salvo ? salvo.emServico !== false : true; // ao entrar pela primeira vez: em serviço
+    this.nome = (salvo && salvo.nome) || G.ler('gv4_guarda_nome') || '';
+    this.desenhar();
+    this.salvar();
+  };
+  G.Servico.prototype.desenhar = function () {
+    var self = this, on = this.emServico;
+    this.el.innerHTML = '<button type="button" class="servico ' + (on ? 'on' : 'off') + '" id="btnServico" aria-pressed="' + on + '">' +
+      '<span class="s1">' + (on ? '🟢 EM SERVIÇO — recebendo ocorrências' : '⚪ DE FOLGA — sem notificações') + '</span>' +
+      '<span class="s2">' + (on ? (this.nome ? 'Guarda: ' + G.esc(this.nome) + ' · ' : '') + 'toque para ficar de folga' : 'Toque para entrar em serviço') + '</span></button>' +
+      (on ? '<button type="button" class="servico-nome" id="btnNome">' + (this.nome ? '✏️ Trocar nome do guarda' : '✏️ Informar nome do guarda') + '</button>' : '') +
+      '<p class="servico-erro" id="servErro"></p>';
+    G.$('btnServico').onclick = function () { self.alternar(); };
+    if (G.$('btnNome')) G.$('btnNome').onclick = function () { self.pedirNome(); };
+  };
+  G.Servico.prototype.pedirNome = function () {
+    var n = window.prompt('Nome do guarda neste aparelho (aparece para a base):', this.nome || '');
+    if (n == null) return;
+    this.nome = String(n).trim().slice(0, 60);
+    G.gravar('gv4_guarda_nome', this.nome);
+    this.desenhar(); this.salvar();
+  };
+  G.Servico.prototype.alternar = function () {
+    this.emServico = !this.emServico;
+    if (this.emServico) G.ativarAlarme();
+    this.desenhar(); this.salvar();
+    if (this.emServico && !this.nome) this.pedirNome();
+    if (this.op.aoMudar) this.op.aoMudar(this.emServico);
+  };
+  G.Servico.prototype.salvar = function () {
+    var self = this;
+    G.gravar(this.k, { emServico: this.emServico, nome: this.nome });
+    return G.salvarAparelho(this.op.token, { emServico: this.emServico, nome: this.nome }).then(function () {
+      var e = G.$('servErro'); if (e) e.textContent = '';
+    }).catch(function (e) {
+      var x = G.$('servErro'); if (x && !(e && e.status === 401)) x.textContent = 'Sem internet: o estado será enviado quando a conexão voltar.';
+      if (!self.re) { self.re = true; setTimeout(function () { self.re = false; self.salvar(); }, 10000); }
+    });
+  };
+
   G.classePrec = function (acc) { return acc == null ? 'ruim' : acc <= 15 ? 'bom' : acc <= 30 ? 'medio' : 'ruim'; };
 
   // ---- mapa (Leaflet) ----
@@ -151,7 +325,7 @@
     if (!this.ok) return;
     var vistos = {}, self = this;
     (lista || []).forEach(function (v) {
-      if (v.lat == null) return;
+      if (v.lat == null || v.emServico === false) return;
       vistos[v.nome] = 1;
       var eu = minha && v.nome === minha;
       var cor = eu ? '#1e8e5a' : '#1f5fbf';
@@ -322,13 +496,16 @@
     }
     this.player.atualizar(d.audios || []);
     // ações
-    var chave = a.status + '|' + a.vtr + '|' + (d.viaturas || []).map(function (x) { return x.nome; }).join(',');
+    var chave = a.status + '|' + a.vtr + '|' + (d.viaturas || []).map(function (x) { return x.nome + (x.emServico === false ? '-folga' : ''); }).join(',');
     if (chave !== this.chaveAcoes) {
       this.chaveAcoes = chave;
       var b = '';
       if (a.status === 'encerrado') b = '<p>Atendimento encerrado às ' + G.hora(a.encerrado) + '.</p><button class="btn sec" data-b="fechar">Fechar</button>';
       else if (op.papel === 'base') {
-        var opcoes = (d.viaturas || []).map(function (x) { return '<option>' + G.esc(x.nome) + '</option>'; }).join('');
+        var opcoes = (d.viaturas || []).map(function (x) {
+          return x.emServico === false ? '<option disabled value="">⚪ ' + G.esc(x.nome) + ' — de folga</option>'
+            : '<option value="' + G.esc(x.nome) + '">🟢 ' + G.esc(x.nome) + (x.guarda ? ' · ' + G.esc(x.guarda) : '') + '</option>';
+        }).join('');
         b = '<label class="campo">Enviar viatura</label><div class="linha"><select class="ent" data-b="vtrsel"><option value="">Escolha…</option>' + opcoes + '<option value="__outra">Outra (digitar)…</option></select></div>' +
           '<input class="ent" data-b="vtrtxt" placeholder="Ex.: VTR 02" style="display:none;margin-top:6px">' +
           '<button class="btn lar" data-b="enviar">🚓 ' + (a.vtr ? 'Trocar / reenviar viatura (atual: ' + G.esc(a.vtr) + ')' : 'Enviar viatura') + '</button>' +

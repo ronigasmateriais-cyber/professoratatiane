@@ -5,6 +5,7 @@
 import { getStore } from "@netlify/blobs"
 import type { Config, Context } from "@netlify/functions"
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto"
+import webpush from "web-push"
 
 // PINs de teste. Podem ser trocados criando as variáveis PIN_BASE / PIN_VIATURA no Netlify.
 const PIN_BASE_PADRAO = "1530"
@@ -94,6 +95,181 @@ function dadosPublicos(v: any) {
   return { id: v.id, ...v.dados, temFotoAgressor: !!v.temFotoAgressor, temFotoVitima: !!v.temFotoVitima, criado: v.criado }
 }
 
+// ---------- Aparelhos, "em serviço / de folga" e notificações (Web Push) ----------
+// Cada celular tem um identificador próprio (gerado no aparelho). Registro guardado em
+// aparelho/<perfil>/<id>: { id, perfil, vtr?, vitimaId?, nome?, emServico, sub (inscrição push), t }
+const PERFIS = ["base", "viatura", "vitima"] as const
+type Perfil = (typeof PERFIS)[number]
+type Envio = { titulo: string; corpo: string; url: string; tag: string; id?: string; tipo?: string }
+
+let vapidPronto: boolean | null = null
+function prepararVapid() {
+  if (vapidPronto !== null) return vapidPronto
+  const pub = Netlify.env.get("VAPID_PUBLIC_KEY")
+  const priv = Netlify.env.get("VAPID_PRIVATE_KEY")
+  const assunto = Netlify.env.get("VAPID_SUBJECT") || "mailto:guardia@example.com"
+  if (!pub || !priv) { console.warn("VAPID não configurado: notificações desligadas"); vapidPronto = false; return false }
+  webpush.setVapidDetails(assunto, pub, priv)
+  vapidPronto = true
+  return true
+}
+
+function subValida(sub: any) {
+  return (
+    sub && typeof sub.endpoint === "string" && /^https:\/\//.test(sub.endpoint) && sub.endpoint.length < 1000 &&
+    sub.keys && typeof sub.keys.p256dh === "string" && typeof sub.keys.auth === "string"
+  )
+}
+
+async function listarAparelhos(perfil: Perfil) {
+  const s = loja()
+  const { blobs } = await s.list({ prefix: `aparelho/${perfil}/` })
+  const lista = await Promise.all(blobs.map((b) => s.get(b.key, { type: "json" })))
+  return lista.filter(Boolean) as any[]
+}
+
+// Quem recebe cada aviso. Guardas de folga NUNCA recebem.
+async function destinatarios(alvo: { perfil: Perfil; vtr?: string; vitimaId?: string }) {
+  const todos = await listarAparelhos(alvo.perfil)
+  return todos.filter((a) => {
+    if (!a.sub) return false
+    if (alvo.perfil === "vitima") return a.vitimaId === alvo.vitimaId
+    if (a.emServico !== true) return false
+    if (alvo.perfil === "viatura") return !!alvo.vtr && a.vtr === alvo.vtr
+    return true
+  })
+}
+
+async function enviarPara(aparelhos: any[], msg: Envio) {
+  if (!aparelhos.length || !prepararVapid()) return { enviados: 0 }
+  const s = loja()
+  const corpo = JSON.stringify(msg)
+  let enviados = 0
+  await Promise.allSettled(
+    aparelhos.map(async (ap) => {
+      try {
+        await webpush.sendNotification(ap.sub, corpo, { TTL: 3600, urgency: "high", topic: msg.tag.slice(0, 32).replace(/[^A-Za-z0-9_-]/g, "") || undefined, timeout: 8000 })
+        enviados++
+      } catch (e: any) {
+        const st = e && e.statusCode
+        if (st === 404 || st === 410) {
+          // inscrição vencida: apaga do servidor
+          const chave = `aparelho/${ap.perfil}/${ap.id}`
+          const atual = (await s.get(chave, { type: "json" })) as any
+          if (atual && atual.sub && atual.sub.endpoint === ap.sub.endpoint) { atual.sub = null; await s.setJSON(chave, atual) }
+        } else console.error("Falha ao enviar notificação", st || e)
+      }
+    })
+  )
+  return { enviados }
+}
+
+async function avisar(alvo: { perfil: Perfil; vtr?: string; vitimaId?: string }, msg: Envio) {
+  try { return await enviarPara(await destinatarios(alvo), msg) } catch (e) { console.error("Erro ao avisar", e); return { enviados: 0 } }
+}
+
+// Executa sem atrasar a resposta quando o Netlify permite (waitUntil); senão espera.
+async function emSegundoPlano(ctx: Context | undefined, p: Promise<unknown>) {
+  if (ctx && typeof (ctx as any).waitUntil === "function") (ctx as any).waitUntil(p)
+  else await p
+}
+
+async function rotuloAlerta(a: any) {
+  const v = (await loja().get("vitima/" + a.vitimaId, { type: "json" })) as any
+  const nome = (v && v.dados.nome) || "Vítima"
+  const bairro = (v && v.dados.bairro) || ""
+  return { nome, bairro, texto: nome + (bairro ? " – " + bairro : "") }
+}
+
+// Avisos de cada mudança de status de um alerta
+async function avisosDoAlerta(a: any, evento: string, extra: { por?: string; vtrAnterior?: string } = {}) {
+  const r = await rotuloAlerta(a)
+  const id = a.id
+  const tag = "alerta-" + id
+  const base = (titulo: string, corpo: string) => avisar({ perfil: "base" }, { titulo, corpo, url: "/base/?alerta=" + id, tag, id, tipo: evento })
+  const viatura = (vtr: string, titulo: string, corpo: string) =>
+    avisar({ perfil: "viatura", vtr }, { titulo, corpo, url: "/viatura/?alerta=" + id, tag, id, tipo: evento })
+  const vitima = (titulo: string, corpo: string) =>
+    avisar({ perfil: "vitima", vitimaId: a.vitimaId }, { titulo, corpo, url: "/vitima/", tag: "situacao-" + id, id, tipo: evento })
+  const tarefas: Promise<unknown>[] = []
+  if (evento === "novo") {
+    tarefas.push(base("🆘 SOS – " + r.texto, (a.origem === "sacudir" ? "Acionado ao sacudir o celular" : "Acionado pelo botão SOS") + ". Toque para abrir o alerta."))
+  } else if (evento === "recebido") {
+    tarefas.push(vitima("✅ A base recebeu seu alerta", "A Guarda Municipal já está vendo sua localização."))
+  } else if (evento === "despachado") {
+    tarefas.push(viatura(a.vtr, "🚨 OCORRÊNCIA – " + r.texto, "A base enviou " + a.vtr + ". Toque para ver o mapa e a rota."))
+    if (extra.vtrAnterior && extra.vtrAnterior !== a.vtr)
+      tarefas.push(viatura(extra.vtrAnterior, "↪️ Ocorrência passada para " + a.vtr, r.texto + " – você não precisa mais ir."))
+    tarefas.push(vitima("🚓 Viatura a caminho", "A viatura " + a.vtr + " está indo até você."))
+  } else if (evento === "no_local") {
+    tarefas.push(base("📍 " + (a.vtr || "Viatura") + " chegou – " + r.texto, "A viatura registrou a chegada no local."))
+    tarefas.push(vitima("📍 A viatura chegou", "A Guarda Municipal chegou ao local."))
+  } else if (evento === "encerrado") {
+    const por = extra.por || ""
+    const corpo = "Atendimento encerrado" + (por ? " por " + por : "") + "."
+    if (por !== "base") tarefas.push(base("✅ Encerrado – " + r.texto, corpo))
+    if (a.vtr && por !== a.vtr) tarefas.push(viatura(a.vtr, "✅ Encerrado – " + r.texto, corpo))
+    if (!por.startsWith("vítima")) tarefas.push(vitima("🟢 Atendimento encerrado", "Se precisar de novo, aperte o SOS ou ligue 153."))
+  }
+  await Promise.allSettled(tarefas)
+}
+
+function perfilDe(quem: Papel): Perfil { return quem.tipo }
+
+async function salvarAparelho(req: Request, quem: Papel | null) {
+  if (!quem) return erro("Não autorizado.", 401)
+  const b = await req.json().catch(() => ({}))
+  const id = String(b.aparelho || "")
+  if (!UUID_RE.test(id)) return erro("Aparelho inválido.")
+  const perfil = perfilDe(quem)
+  const s = loja()
+  const chave = `aparelho/${perfil}/${id}`
+  const atual = ((await s.get(chave, { type: "json" })) as any) || { id, perfil, emServico: perfil === "vitima", sub: null, criado: Date.now() }
+  if (quem.tipo === "viatura") atual.vtr = quem.vtr
+  if (quem.tipo === "vitima") atual.vitimaId = quem.id
+  if ("sub" in b) {
+    if (b.sub === null) atual.sub = null
+    else if (subValida(b.sub)) atual.sub = { endpoint: b.sub.endpoint, keys: { p256dh: b.sub.keys.p256dh, auth: b.sub.keys.auth } }
+    else return erro("Inscrição de notificação inválida.")
+  }
+  if (typeof b.emServico === "boolean" && perfil !== "vitima") atual.emServico = b.emServico
+  if (typeof b.nome === "string") atual.nome = limpa(b.nome, 60)
+  atual.t = Date.now()
+  await s.setJSON(chave, atual)
+  // a viatura de folga sai da lista da base
+  if (quem.tipo === "viatura" && typeof b.emServico === "boolean") {
+    const kv = "vtr/" + slug(quem.vtr)
+    const v = ((await s.get(kv, { type: "json" })) as any) || { nome: quem.vtr }
+    v.emServico = atual.emServico
+    v.guarda = atual.nome || v.guarda || ""
+    v.t = Date.now()
+    if (!atual.emServico) { delete v.lat; delete v.lng; delete v.acc }
+    await s.setJSON(kv, v)
+  }
+  return json({ ok: true, aparelho: { emServico: atual.emServico, nome: atual.nome || "", temPush: !!atual.sub, vtr: atual.vtr || "" } })
+}
+
+async function testarPush(req: Request, quem: Papel | null) {
+  if (!quem) return erro("Não autorizado.", 401)
+  const b = await req.json().catch(() => ({}))
+  const id = String(b.aparelho || "")
+  if (!UUID_RE.test(id)) return erro("Aparelho inválido.")
+  const ap = (await loja().get(`aparelho/${perfilDe(quem)}/${id}`, { type: "json" })) as any
+  if (!ap || !ap.sub) return erro("Este aparelho ainda não ativou as notificações.")
+  if (!prepararVapid()) return erro("Notificações ainda não configuradas no servidor.", 503)
+  const url = quem.tipo === "base" ? "/base/" : quem.tipo === "viatura" ? "/viatura/" : "/vitima/"
+  const r = await enviarPara([ap], { titulo: "🔔 Teste da Guardiã", corpo: "As notificações estão funcionando neste celular.", url, tag: "teste-" + id, tipo: "teste" })
+  return r.enviados ? json({ ok: true }) : erro("O serviço de notificação não aceitou. Ative de novo as notificações.", 502)
+}
+
+async function equipeEmServico() {
+  const [b, v] = await Promise.all([listarAparelhos("base"), listarAparelhos("viatura")])
+  return [...b, ...v]
+    .filter((a) => a.emServico === true && Date.now() - (a.t || 0) < 24 * 3600000)
+    .map((a) => ({ perfil: a.perfil, nome: a.nome || "", vtr: a.vtr || "", temPush: !!a.sub, t: a.t }))
+    .sort((x, y) => (x.perfil + x.vtr + x.nome).localeCompare(y.perfil + y.vtr + y.nome))
+}
+
 // ---------- Acesso da equipe (PIN) ----------
 async function acesso(req: Request, ctx: Context) {
   const b = await req.json().catch(() => ({}))
@@ -172,7 +348,7 @@ async function alertaDaVitima(quem: Papel | null, aid: string) {
   return a
 }
 
-async function criarAlerta(req: Request, quem: Papel | null) {
+async function criarAlerta(req: Request, quem: Papel | null, ctx?: Context) {
   if (!quem || quem.tipo !== "vitima") return erro("Não autorizado.", 401)
   const b = await req.json().catch(() => ({}))
   const aid = String(b.id || "")
@@ -194,8 +370,9 @@ async function criarAlerta(req: Request, quem: Papel | null) {
     vtr: "",
     historico: [{ t: agora, status: "novo", por: "vítima" }],
   }
-  await s.setJSON("alerta/" + aid, a, { onlyIfNew: true })
+  const r = await s.setJSON("alerta/" + aid, a, { onlyIfNew: true })
   await s.set("ativo/" + aid, String(agora))
+  if (!r || (r as any).modified !== false) await emSegundoPlano(ctx, avisosDoAlerta(a, "novo"))
   return json({ ok: true, alerta: a })
 }
 
@@ -241,7 +418,7 @@ async function situacaoVitima(quem: Papel | null, aid: string) {
   return json({ status: a.status, vtr: a.vtr, historico: a.historico })
 }
 
-async function cancelarPelaVitima(quem: Papel | null, aid: string) {
+async function cancelarPelaVitima(quem: Papel | null, aid: string, ctx?: Context) {
   const a = await alertaDaVitima(quem, aid)
   if (!a) return erro("Não autorizado.", 403)
   if (a.status !== "encerrado") {
@@ -250,6 +427,7 @@ async function cancelarPelaVitima(quem: Papel | null, aid: string) {
     a.historico.push({ t: Date.now(), status: "encerrado", por: "vítima (cancelou)" })
     await loja().setJSON("alerta/" + aid, a)
     await loja().delete("ativo/" + aid)
+    await emSegundoPlano(ctx, avisosDoAlerta(a, "encerrado", { por: "vítima (cancelou)" }))
   }
   return json({ ok: true, status: a.status })
 }
@@ -259,7 +437,10 @@ async function listarViaturas() {
   const s = loja()
   const { blobs } = await s.list({ prefix: "vtr/" })
   const lista = await Promise.all(blobs.map((b) => s.get(b.key, { type: "json" })))
-  return (lista.filter(Boolean) as any[]).filter((v) => Date.now() - v.t < 6 * 3600000).sort((x, y) => x.nome.localeCompare(y.nome))
+  return (lista.filter(Boolean) as any[])
+    .filter((v) => Date.now() - v.t < 12 * 3600000)
+    .map((v) => ({ ...v, emServico: v.emServico !== false }))
+    .sort((x, y) => Number(y.emServico) - Number(x.emServico) || x.nome.localeCompare(y.nome))
 }
 
 async function alertasAtivos() {
@@ -282,8 +463,8 @@ async function alertasAtivos() {
 
 async function painelBase(quem: Papel | null) {
   if (!quem || quem.tipo !== "base") return erro("Não autorizado.", 401)
-  const [alertas, viaturas] = await Promise.all([alertasAtivos(), listarViaturas()])
-  return json({ agora: Date.now(), alertas, viaturas })
+  const [alertas, viaturas, equipe] = await Promise.all([alertasAtivos(), listarViaturas(), equipeEmServico()])
+  return json({ agora: Date.now(), alertas, viaturas, equipe })
 }
 
 async function painelViatura(quem: Papel | null) {
@@ -331,7 +512,7 @@ async function detalheAlerta(quem: Papel | null, aid: string, url: URL) {
   })
 }
 
-async function mudarStatus(req: Request, quem: Papel | null, aid: string) {
+async function mudarStatus(req: Request, quem: Papel | null, aid: string, ctx?: Context) {
   const a = await podeVerAlerta(quem, aid)
   if (!a || !quem) return erro("Não autorizado.", 403)
   const b = await req.json().catch(() => ({}))
@@ -339,10 +520,14 @@ async function mudarStatus(req: Request, quem: Papel | null, aid: string) {
   if (!STATUS_EQUIPE.includes(status)) return erro("Status inválido.")
   if (a.status === "encerrado") return json({ ok: true, alerta: a })
   const por = quem.tipo === "base" ? "base" : (quem as any).vtr
+  let vtrAnterior = ""
   if (status === "despachado") {
     if (quem.tipo !== "base") return erro("Só a base envia viatura.", 403)
     const vtr = limpa(b.vtr, 30).toUpperCase()
     if (!vtr) return erro("Escolha a viatura.")
+    const reg = (await loja().get("vtr/" + slug(vtr), { type: "json" })) as any
+    if (reg && reg.emServico === false) return erro(vtr + " está DE FOLGA. Escolha uma viatura em serviço.", 409)
+    vtrAnterior = a.vtr
     a.vtr = vtr
   }
   if (status === "recebido" && a.status !== "novo") return json({ ok: true, alerta: a })
@@ -352,6 +537,7 @@ async function mudarStatus(req: Request, quem: Papel | null, aid: string) {
   const s = loja()
   await s.setJSON("alerta/" + aid, a)
   if (status === "encerrado") await s.delete("ativo/" + aid)
+  await emSegundoPlano(ctx, avisosDoAlerta(a, status, { por, vtrAnterior }))
   return json({ ok: true, alerta: a })
 }
 
@@ -361,7 +547,12 @@ async function posicaoViatura(req: Request, quem: Papel | null) {
   const lat = num(b.lat)
   const lng = num(b.lng)
   if (lat === null || lng === null) return erro("Posição inválida.")
-  await loja().setJSON("vtr/" + slug(quem.vtr), { nome: quem.vtr, lat, lng, acc: num(b.acc), t: Date.now() })
+  const s = loja()
+  const kv = "vtr/" + slug(quem.vtr)
+  const atual = ((await s.get(kv, { type: "json" })) as any) || {}
+  // viatura de folga não envia posição
+  if (atual.emServico === false) return json({ ok: true, deFolga: true })
+  await s.setJSON(kv, { ...atual, nome: quem.vtr, lat, lng, acc: num(b.acc), t: Date.now(), emServico: true })
   return json({ ok: true })
 }
 
@@ -398,6 +589,7 @@ export default async (req: Request, context: Context) => {
   try {
     if (partes[0] === "acesso" && M === "POST") return await acesso(req, context)
     if (partes[0] === "saude") return json({ ok: true, versao: 4 })
+    if (partes[0] === "push" && partes[1] === "chave" && M === "GET") return json({ chave: Netlify.env.get("VAPID_PUBLIC_KEY") || "" })
     const quem = await quemE(req)
     if (partes[0] === "vitima" && partes.length === 1) {
       if (M === "POST") return await salvarVitima(req, quem)
@@ -405,15 +597,17 @@ export default async (req: Request, context: Context) => {
     }
     if (partes[0] === "alerta") {
       const aid = partes[1] || ""
-      if (partes.length === 1 && M === "POST") return await criarAlerta(req, quem)
+      if (partes.length === 1 && M === "POST") return await criarAlerta(req, quem, context)
       if (partes.length === 2 && M === "GET") return await detalheAlerta(quem, aid, url)
       if (partes[2] === "posicao" && M === "POST") return await receberPosicao(req, quem, aid)
       if (partes[2] === "audio" && partes.length === 3 && M === "POST") return await receberAudio(req, quem, aid, url)
       if (partes[2] === "audio" && partes.length === 4 && M === "GET") return await servirAudio(quem, aid, partes[3])
       if (partes[2] === "situacao" && M === "GET") return await situacaoVitima(quem, aid)
-      if (partes[2] === "cancelar" && M === "POST") return await cancelarPelaVitima(quem, aid)
-      if (partes[2] === "status" && M === "POST") return await mudarStatus(req, quem, aid)
+      if (partes[2] === "cancelar" && M === "POST") return await cancelarPelaVitima(quem, aid, context)
+      if (partes[2] === "status" && M === "POST") return await mudarStatus(req, quem, aid, context)
     }
+    if (partes[0] === "aparelho" && M === "POST") return await salvarAparelho(req, quem)
+    if (partes[0] === "push" && partes[1] === "teste" && M === "POST") return await testarPush(req, quem)
     if (partes[0] === "painel" && M === "GET") return await painelBase(quem)
     if (partes[0] === "viatura" && partes[1] === "painel" && M === "GET") return await painelViatura(quem)
     if (partes[0] === "viatura" && partes[1] === "posicao" && M === "POST") return await posicaoViatura(req, quem)

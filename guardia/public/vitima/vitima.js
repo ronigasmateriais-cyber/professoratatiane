@@ -257,7 +257,7 @@
   // ---------- Início / SOS ----------
   function telaInicio() {
     var precisaMov = window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function';
-    return '<div id="blocoAlerta"></div>' +
+    return '<div id="blocoAlerta"></div><div id="blocoNotif"></div>' +
       '<div id="blocoSos"><div class="sw"><button class="sos" id="sos"><div class="fill" id="fill"></div><span style="position:relative">SOS<small>segure 2 segundos</small></span></button>' +
       '<p class="hint">Ao acionar, a base e a viatura da Guarda Municipal recebem sua localização ao vivo, sua foto, a do agressor e o áudio do microfone.</p></div>' +
       '<div class="card"><h3>📳 Sacudir o celular também aciona</h3><p id="veredito">Sacuda forte 3 vezes seguidas. Vai aparecer uma contagem de 5 segundos para cancelar se foi engano.</p><div class="bar"><div id="barra"></div></div><p id="diag" style="font-size:11.5px"></p>' +
@@ -280,7 +280,10 @@
     }
     if ($('libera')) $('libera').onclick = function () { pedirMovimento().then(function (r) { if (r !== 'granted') alert('O iPhone não liberou o sensor. Feche e abra o app e toque de novo em "Liberar sensor".'); }); };
     $('editar').onclick = function () { S.editando = true; render(); };
+    G.cartaoNotificacao($('blocoNotif'), { token: token(), texto: 'Avisa no seu celular quando a base receber o alerta, quando a viatura estiver a caminho, quando ela chegar e quando o atendimento for encerrado.' });
+    if (!pushRenovado && token()) { pushRenovado = true; G.renovarPush(token()); }
   }
+  var pushRenovado = false;
   // no iPhone a permissão do sensor vale por sessão: pede de novo no primeiro toque se já foi concedida antes
   var pediuSessao = false;
   function pedirMovimentoSilencioso() {
