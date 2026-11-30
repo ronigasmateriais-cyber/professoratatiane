@@ -215,11 +215,25 @@ export default async (req: Request) => {
       await s.delete(`camp/${marcaId}/${b.id}`);
       return json({ ok: true });
 
+    // ---------- Configuração (chave da Windsor) ----------
+    case "config": {
+      const c = ((await s.get("config", { type: "json" })) as { windsorKey?: string } | null) || {};
+      const k = c.windsorKey || "";
+      return json({ windsor: k ? "••••" + k.slice(-4) : "" });
+    }
+    case "salvarWindsor": {
+      const k = String(b.chave || "").trim();
+      if (k && !/^[A-Za-z0-9_-]{16,200}$/.test(k)) return erro("Essa chave não parece certa. Copie de novo, só o código.");
+      const c = ((await s.get("config", { type: "json" })) as Record<string, unknown> | null) || {};
+      await s.setJSON("config", { ...c, windsorKey: k });
+      return json({ windsor: k ? "••••" + k.slice(-4) : "" });
+    }
+
     // ---------- Cópia de segurança ----------
     case "backup": {
       const { blobs } = await s.list();
       const dados: Record<string, unknown> = {};
-      for (const x of blobs) if (!x.key.startsWith("img/")) dados[x.key] = await s.get(x.key, { type: "json" });
+      for (const x of blobs) if (!x.key.startsWith("img/") && x.key !== "config") dados[x.key] = await s.get(x.key, { type: "json" });
       return json({ versao: 1, gerado: Date.now(), dados });
     }
     default:

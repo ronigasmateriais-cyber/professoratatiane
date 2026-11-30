@@ -371,6 +371,12 @@ function telaMarcas(c) {
     <div style="flex:1"><b>${esc(m.nome)}</b><div class="small mut">${esc(m.setor)}${m.cidade ? " · " + esc(m.cidade) : ""}</div></div><button class="sm" data-ed="${m.id}">Editar</button></div>
     <div class="small" style="margin-top:8px">${m.redes.map((r) => `<span class="tag">${REDES[r][0]}</span>`).join(" ")} ${m.exigeAprovacao ? `<span class="tag t-aprovado">cliente aprova</span>` : ""}</div>
     ${m.tom ? `<div class="small mut" style="margin-top:6px">Tom: ${esc(m.tom)}</div>` : ""}</div>`).join("") || `<div class="card vazio">Cadastre a primeira marca (cliente) para começar.</div>`}</div>`;
+  c.insertAdjacentHTML("beforeend", `<div class="card" style="margin-top:20px"><h2>🔌 Números automáticos (Windsor)</h2>
+    <p class="small mut">Cole aqui a chave da Windsor (API Key). Ela fica guardada só no servidor.</p>
+    <div class="row"><input id="wChave" placeholder="Cole a chave aqui" autocomplete="off" style="flex:1;min-width:180px"><button class="pri" id="wSalva">Salvar</button></div>
+    <p class="small" id="wSit">…</p></div>`);
+  api("config").then((d) => { $("#wSit").innerHTML = d.windsor ? `✅ Chave salva (${esc(d.windsor)})` : `<span class="mut">Nenhuma chave salva ainda.</span>`; });
+  $("#wSalva").onclick = async () => { const d = await api("salvarWindsor", { chave: $("#wChave").value }); $("#wChave").value = ""; $("#wSit").innerHTML = d.windsor ? `✅ Chave salva (${esc(d.windsor)})` : "Chave apagada."; toast("Salvo"); };
   $("#bNovaMarca").onclick = () => editarMarca();
   $$("[data-ed]", c).forEach((b) => b.onclick = () => editarMarca(marcaDe(b.dataset.ed)));
   $("#bBackup").onclick = async () => { const d = await api("backup"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 1)], { type: "application/json" })); a.download = `central-marketing-${hojeISO()}.json`; a.click(); };
