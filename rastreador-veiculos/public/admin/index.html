@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Painel do dono</title>
+<meta name="theme-color" content="#0f2038">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icone-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="/comum.css">
+<style>
+header{background:#0f2038;color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 0;position:sticky;top:0;z-index:900}
+header .t{display:flex;align-items:center;gap:10px;max-width:1100px;margin:0 auto}
+header .t b{flex:1;font-size:1.1rem}
+header .t img{width:30px;height:30px;border-radius:8px}
+nav{display:flex;gap:4px;overflow-x:auto;max-width:1100px;margin:10px auto 0;scrollbar-width:none}
+nav button{background:none;border:0;color:#cbd5e1;padding:10px 12px;font:600 .95rem system-ui;border-bottom:3px solid transparent;white-space:nowrap;cursor:pointer}
+nav button.on{color:#fff;border-color:#22c55e}
+nav .n{background:#ef4444;color:#fff;border-radius:99px;padding:0 6px;font-size:.75rem;margin-left:4px}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.nums .cartao b{display:block;font-size:1.6rem}
+.nums .cartao small{color:var(--fraco)}
+.cli{margin-bottom:12px}
+.cli .cab{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.cli .cab>div:first-child{flex:1;min-width:200px}
+.vei{display:flex;gap:10px;align-items:center;padding:8px 10px;background:#f6f8fb;border-radius:10px;margin-top:6px;flex-wrap:wrap}
+.vei .tx{flex:1;min-width:160px}
+.vei code{font-size:.8rem;color:var(--fraco)}
+.bts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+#mapaG{height:70vh;border-radius:16px;box-shadow:var(--sombra)}
+pre{white-space:pre-wrap;background:#0f2038;color:#d1fae5;padding:12px;border-radius:10px;font-size:.85rem}
+.busca{margin-bottom:12px}
+</style>
+</head>
+<body>
+<header>
+  <div class="t"><img src="/icone-192.png" alt=""><b id="emp">Painel do dono</b><button class="btn peq sec" onclick="sair()">Sair</button></div>
+  <nav id="nav">
+    <button data-t="clientes" class="on">Clientes</button>
+    <button data-t="mapa">Mapa geral</button>
+    <button data-t="novos">Aparelhos novos<span class="n oculto" id="nNovos"></span></button>
+    <button data-t="instalar">Instalação</button>
+    <button data-t="config">Configurações</button>
+  </nav>
+</header>
+<main id="main"><p class="fraco">Carregando…</p></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="/comum.js"></script>
+<script>
+if (!lerTk()) location.href = "/entrar/#dono";
+var D = null, aba = "clientes", main = document.getElementById("main"), filtro = "";
+var SIT = { em_dia: "Em dia", vencido: "Vencido", atrasado: "Atrasado" };
+var TIPOS = { carro: "Carro", moto: "Moto", caminhao: "Caminhão", van: "Van/Utilitário", maquina: "Máquina", outro: "Outro" };
+
+function carregar() {
+  return api("painel").then(function (r) {
+    D = r;
+    document.getElementById("emp").textContent = r.cfg.empresa + " · Dono";
+    var n = document.getElementById("nNovos"); n.textContent = r.novos.length; n.classList.toggle("oculto", !r.novos.length);
+    mostrar();
+  }).catch(function (e) { main.innerHTML = '<p class="fraco">' + esc(e.message) + "</p>"; });
+}
+function mostrar() {
+  document.querySelectorAll("nav button").forEach(function (b) { b.classList.toggle("on", b.dataset.t === aba); });
+  ({ clientes: telaClientes, mapa: telaMapa, novos: telaNovos, instalar: telaInstalar, config: telaConfig })[aba]();
+}
+document.getElementById("nav").onclick = function (e) { var b = e.target.closest("button"); if (b) { aba = b.dataset.t; mostrar(); } };
+function cliente(id) { return D.clientes.find(function (c) { return c.id === id; }); }
+function veiculosDe(id) { return D.veiculos.filter(function (v) { return v.cli === id; }); }
+
+// ---------------- clientes ----------------
+function telaClientes() {
+  var ativos = D.clientes.filter(function (c) { return !c.bloqueado; });
+  var atras = D.clientes.filter(function (c) { return c.situacao !== "em_dia" && !c.bloqueado; });
+  var online = D.veiculos.filter(function (v) { return statusVeiculo(v.pos).k !== "off"; }).length;
+  var h = '<div class="nums">' +
+    '<div class="cartao"><b>' + reais(D.receita) + '</b><small>receita mensal (clientes ativos)</small></div>' +
+    '<div class="cartao"><b>' + ativos.length + '</b><small>clientes ativos</small></div>' +
+    '<div class="cartao"><b>' + D.veiculos.length + '</b><small>veículos (' + online + ' com sinal)</small></div>' +
+    '<div class="cartao"><b style="color:' + (atras.length ? "var(--verm)" : "inherit") + '">' + atras.length + '</b><small>mensalidades vencidas</small></div></div>' +
+    '<div class="linha busca"><input id="busca" placeholder="🔎 Procurar cliente, placa ou telefone" value="' + esc(filtro) + '"><button class="btn" style="flex:none" onclick="formCliente()">+ Novo cliente</button></div><div id="lista"></div>';
+  main.innerHTML = h;
+  var b = document.getElementById("busca");
+  b.oninput = function () { filtro = b.value; listaClientes(); };
+  listaClientes();
+}
+function listaClientes() {
+  var f = filtro.toLowerCase().replace(/\D/g, "") || null, t = filtro.toLowerCase();
+  var l = D.clientes.filter(function (c) {
+    if (!t) return true;
+    var vs = veiculosDe(c.id).map(function (v) { return (v.placa + " " + v.nome).toLowerCase(); }).join(" ");
+    return c.nome.toLowerCase().includes(t) || vs.includes(t) || (f && c.fone.includes(f));
+  });
+  // vencidos e atrasados primeiro
+  var ord = { atrasado: 0, vencido: 1, em_dia: 2 };
+  l.sort(function (a, b) { return (a.bloqueado - b.bloqueado) || (ord[a.situacao] - ord[b.situacao]) || a.nome.localeCompare(b.nome); });
+  var el = document.getElementById("lista");
+  if (!D.clientes.length) { el.innerHTML = '<div class="cartao"><h3>Comece por aqui 👇</h3><ol class="fraco"><li>Toque em <b>+ Novo cliente</b> e cadastre quem vai pagar a mensalidade.</li><li>No cliente, toque em <b>+ Veículo</b> e coloque o identificador (IMEI) do rastreador.</li><li>Configure o rastreador para mandar a posição (veja a aba <b>Instalação</b>).</li><li>Toque em <b>Mandar acesso</b> para o cliente receber o login pelo WhatsApp.</li></ol><p class="fraco">Para testar sem rastreador, cadastre um veículo com identificador <code>teste1</code> e abra <a href="/celular/?id=teste1" target="_blank">/celular/?id=teste1</a> no celular.</p></div>'; return; }
+  el.innerHTML = l.map(function (c) {
+    var vs = veiculosDe(c.id);
+    var selo = c.bloqueado ? '<span class="selo s-bloq">Bloqueado</span>' : '<span class="selo s-' + c.situacao + '">' + SIT[c.situacao] + "</span>";
+    return '<div class="cartao cli"><div class="cab"><div><b style="font-size:1.1rem">' + esc(c.nome) + "</b> " + selo +
+      '<div class="fraco">📞 ' + esc(c.fone) + " · " + reais(c.mensalidade) + "/mês · vence dia " + c.vencDia + " · pago até <b>" + dataBR(c.pagoAte) + "</b></div>" +
+      (c.obs ? '<div class="fraco">📝 ' + esc(c.obs) + "</div>" : "") + "</div></div>" +
+      vs.map(function (v) {
+        var st = statusVeiculo(v.pos);
+        return '<div class="vei"><span style="font-size:1.4rem">' + (EMOJI[v.tipo] || "📍") + '</span><div class="tx"><b>' + esc(v.nome) + "</b> " + esc(v.placa) + ' <span class="selo s-' + st.k + '">' + esc(st.txt) + "</span><br><code>ID " + esc(v.imei) + "</code></div>" +
+          '<button class="btn sec peq" onclick="formVeiculo(\'' + c.id + "','" + v.id + '\')">Editar</button>' + (v.pos ? '<button class="btn sec peq" onclick="verNoMapa(\'' + v.id + '\')">Mapa</button>' : "") + "</div>";
+      }).join("") +
+      '<div class="bts"><button class="btn peq" onclick="pago(\'' + c.id + '\')">✔ Recebi pagamento</button>' +
+      '<button class="btn sec peq" onclick="formVeiculo(\'' + c.id + '\')">+ Veículo</button>' +
+      '<button class="btn sec peq" onclick="formCliente(\'' + c.id + '\')">Editar</button>' +
+      '<button class="btn sec peq" onclick="novaSenha(\'' + c.id + '\')">🔑 Mandar acesso</button>' +
+      (c.situacao !== "em_dia" ? '<a class="btn zap peq" target="_blank" href="' + linkZap(c.fone, "Olá, " + c.nome.split(" ")[0] + "! Tudo bem? A mensalidade do rastreamento (" + reais(c.mensalidade) + ") venceu em " + dataBR(c.pagoAte) + ". Pode me mandar o comprovante quando pagar? Obrigado!") + '">💬 Cobrar</a>' : "") +
+      '<button class="btn sec peq" onclick="entrarComo(\'' + c.id + '\')">👁 Ver como cliente</button>' +
+      '<button class="btn ' + (c.bloqueado ? "" : "perigo ") + 'peq" onclick="bloquear(\'' + c.id + "'," + !c.bloqueado + ')">' + (c.bloqueado ? "Desbloquear" : "Bloquear") + "</button></div></div>";
+  }).join("") || '<p class="fraco">Nenhum cliente encontrado.</p>';
+}
+
+function formCliente(id) {
+  var c = id ? cliente(id) : { nome: "", fone: "", doc: "", mensalidade: 59.9, vencDia: 10, pagoAte: "", obs: "" };
+  modal("<h3>" + (id ? "Editar cliente" : "Novo cliente") + "</h3>" +
+    '<label>Nome</label><input id="cN" value="' + esc(c.nome) + '">' +
+    '<label>WhatsApp (é o login dele)</label><input id="cF" type="tel" value="' + esc(c.fone) + '">' +
+    '<label>CPF/CNPJ (opcional)</label><input id="cD" value="' + esc(c.doc) + '">' +
+    '<div class="linha"><div><label>Mensalidade (R$)</label><input id="cM" inputmode="decimal" value="' + String(c.mensalidade).replace(".", ",") + '"></div><div><label>Dia do vencimento</label><input id="cV" type="number" min="1" max="28" value="' + c.vencDia + '"></div></div>' +
+    (id ? '<label>Pago até</label><input id="cP" type="date" value="' + c.pagoAte + '">' : '<p class="fraco">O primeiro mês já conta como pago até o próximo vencimento.</p>') +
+    '<label>Observação (endereço, onde está o rastreador…)</label><textarea id="cO" rows="2">' + esc(c.obs) + "</textarea>" +
+    (id ? "" : '<label>Senha (deixe vazio para criar uma automática)</label><input id="cS">') +
+    '<div class="linha" style="margin-top:14px"><button class="btn" id="ok">Salvar</button>' + (id ? '<button class="btn perigo" onclick="apagarCliente(\'' + id + '\')">Apagar</button>' : "") + "</div>");
+  document.getElementById("ok").onclick = function () {
+    var b = this; b.disabled = true;
+    api("salvarCliente", { id: id || "", nome: val("cN"), fone: val("cF"), doc: val("cD"), mensalidade: val("cM"), vencDia: val("cV"), pagoAte: id ? val("cP") : "", obs: val("cO"), senha: id ? "" : val("cS") })
+      .then(function (r) { fechaModal(); return carregar().then(function () { if (r.senha) acesso(r.cliente, r.senha); else aviso("Salvo ✔"); }); })
+      .catch(function (e) { aviso(e.message); b.disabled = false; });
+  };
+}
+function acesso(c, senha) {
+  var msg = "Olá, " + c.nome.split(" ")[0] + "! Seu rastreamento está ativo 🚗📍\n\nPara ver seu veículo, acesse:\n" + location.origin + "/entrar/\n\nWhatsApp: " + c.fone + "\nSenha: " + senha + "\n\nDica: depois de entrar, toque em ☰ e em \"Colocar na tela do celular\".";
+  modal('<h3>✔ Acesso de ' + esc(c.nome) + '</h3><p>Login: <b>' + esc(c.fone) + "</b><br>Senha: <b>" + esc(senha) + '</b></p><p class="fraco">Anote ou mande agora: a senha não aparece de novo (dá para gerar outra depois).</p><a class="btn zap" style="width:100%" target="_blank" href="' + linkZap(c.fone, msg) + '">💬 Mandar acesso no WhatsApp</a>');
+}
+function novaSenha(id) {
+  var c = cliente(id);
+  if (!confirm("Gerar uma senha nova para " + c.nome + " e mandar o acesso? A senha antiga para de funcionar.")) return;
+  var s = String(100000 + Math.floor(Math.random() * 900000));
+  api("salvarCliente", Object.assign({}, c, { senha: s })).then(function () { acesso(c, s); }).catch(function (e) { aviso(e.message); });
+}
+function pago(id) {
+  var c = cliente(id);
+  if (!confirm("Confirmar pagamento de " + reais(c.mensalidade) + " de " + c.nome + "? O vencimento passa para o mês seguinte.")) return;
+  api("pago", { id: id }).then(function (r) { aviso("Pago até " + dataBR(r.pagoAte) + " ✔"); carregar(); }).catch(function (e) { aviso(e.message); });
+}
+function bloquear(id, b) {
+  if (b && !confirm("Bloquear o acesso de " + cliente(id).nome + "? Ele deixa de ver os veículos até você desbloquear. O rastreador continua gravando.")) return;
+  api("bloquear", { id: id, bloquear: b }).then(function () { carregar(); }).catch(function (e) { aviso(e.message); });
+}
+function apagarCliente(id) {
+  if (prompt("Isso apaga o cliente, os veículos e todo o histórico. Digite APAGAR para confirmar:") !== "APAGAR") return;
+  api("apagarCliente", { id: id }).then(function () { fechaModal(); aviso("Cliente apagado"); carregar(); }).catch(function (e) { aviso(e.message); });
+}
+function entrarComo(id) {
+  var w = window.open("", "_blank"); // abre já, para o navegador não bloquear
+  api("entrarComo", { id: id }).then(function (r) {
+    var u = "/painel/#tk=" + r.tk;
+    if (w) w.location.href = u; else location.href = u;
+  }).catch(function (e) { if (w) w.close(); aviso(e.message); });
+}
+
+function formVeiculo(cli, id, imeiNovo) {
+  var v = id ? D.veiculos.find(function (x) { return x.id === id; }) : { nome: "", placa: "", imei: imeiNovo || "", tipo: "carro", cor: "", limite: 0 };
+  var clis = D.clientes.map(function (c) { return '<option value="' + c.id + '"' + (c.id === cli ? " selected" : "") + ">" + esc(c.nome) + "</option>"; }).join("");
+  modal("<h3>" + (id ? "Editar veículo" : "Novo veículo") + "</h3>" +
+    '<label>Cliente</label><select id="vC">' + clis + "</select>" +
+    '<div class="linha"><div><label>Nome</label><input id="vN" placeholder="Strada branca" value="' + esc(v.nome) + '"></div><div><label>Placa</label><input id="vP" value="' + esc(v.placa) + '" style="text-transform:uppercase"></div></div>' +
+    '<div class="linha"><div><label>Tipo</label><select id="vT">' + Object.keys(TIPOS).map(function (k) { return '<option value="' + k + '"' + (k === v.tipo ? " selected" : "") + ">" + TIPOS[k] + "</option>"; }).join("") + '</select></div><div><label>Limite de velocidade</label><input id="vL" type="number" min="0" value="' + (v.limite || "") + '" placeholder="0 = sem alerta"></div></div>' +
+    '<label>Identificador do rastreador (IMEI) ou do celular</label><input id="vI" value="' + esc(v.imei) + '" placeholder="ex.: 868120123456789">' +
+    '<p class="fraco">É o número que o rastreador manda (no aparelho GT06 é o IMEI de 15 dígitos, na etiqueta). Para celular, invente um, ex.: <code>cel-joao</code>.</p>' +
+    '<div class="linha" style="margin-top:14px"><button class="btn" id="ok">Salvar</button>' + (id ? '<button class="btn perigo" id="del">Apagar</button>' : "") + "</div>");
+  document.getElementById("ok").onclick = function () {
+    var b = this; b.disabled = true;
+    api("salvarVeiculo", { id: id || "", cli: val("vC"), nome: val("vN"), placa: val("vP"), tipo: val("vT"), limite: val("vL"), imei: val("vI") })
+      .then(function () { fechaModal(); aviso("Veículo salvo ✔"); if (aba === "novos") aba = "clientes"; carregar(); })
+      .catch(function (e) { aviso(e.message); b.disabled = false; });
+  };
+  var d = document.getElementById("del");
+  if (d) d.onclick = function () {
+    if (prompt("Apagar o veículo e todo o histórico dele? Digite APAGAR:") !== "APAGAR") return;
+    api("apagarVeiculo", { id: id }).then(function () { fechaModal(); carregar(); }).catch(function (e) { aviso(e.message); });
+  };
+}
+
+// ---------------- mapa geral ----------------
+var mapaG = null, camG = null;
+function telaMapa(foco) {
+  main.innerHTML = '<div id="mapaG"></div><p class="fraco">Verde: andando · Roxo: parado · Cinza: sem sinal há mais de 15 min.</p>';
+  if (mapaG) mapaG.remove();
+  mapaG = novoMapa("mapaG"); camG = L.layerGroup().addTo(mapaG);
+  var pts = [];
+  D.veiculos.forEach(function (v) {
+    if (!v.pos) return;
+    var c = cliente(v.cli), st = statusVeiculo(v.pos);
+    pts.push([v.pos.lat, v.pos.lng]);
+    L.marker([v.pos.lat, v.pos.lng], { icon: iconeVeiculo(v) }).bindPopup("<b>" + esc(v.nome) + " " + esc(v.placa) + "</b><br>" + esc(c ? c.nome : "") + "<br>" + esc(st.txt) + "<br>" + dataHora(v.pos.t)).addTo(camG);
+  });
+  if (foco) mapaG.setView(foco, 17);
+  else if (pts.length) mapaG.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
+}
+function verNoMapa(id) { var v = D.veiculos.find(function (x) { return x.id === id; }); aba = "mapa"; document.querySelectorAll("nav button").forEach(function (b) { b.classList.toggle("on", b.dataset.t === "mapa"); }); telaMapa([v.pos.lat, v.pos.lng]); }
+
+// ---------------- aparelhos novos ----------------
+function telaNovos() {
+  var h = '<div class="cartao"><h3>Aparelhos que já mandaram sinal mas não estão em nenhum veículo</h3><p class="fraco">Instalou um rastreador novo? Ele aparece aqui assim que mandar a primeira posição. Toque em <b>Vincular</b> para ligar a um cliente.</p></div>';
+  if (!D.novos.length) h += '<p class="fraco" style="margin-top:12px">Nenhum aparelho novo.</p>';
+  h += D.novos.map(function (n) {
+    return '<div class="cartao" style="margin-top:10px"><b>ID ' + esc(n.imei) + '</b><div class="fraco">Último sinal ' + haQuanto(n.t) + ' · <a target="_blank" href="https://www.google.com/maps?q=' + n.lat + "," + n.lng + '">ver no mapa</a></div><div class="bts">' +
+      (D.clientes.length ? '<button class="btn peq" onclick="formVeiculo(\'' + D.clientes[0].id + "','','" + esc(n.imei) + '\')">Vincular a um cliente</button>' : '<span class="fraco">Cadastre um cliente primeiro.</span>') +
+      '<button class="btn sec peq" onclick="esquecer(\'' + esc(n.imei) + '\')">Ignorar</button></div></div>';
+  }).join("");
+  main.innerHTML = h;
+}
+function esquecer(i) { api("esquecerNovo", { imei: i }).then(carregar).catch(function (e) { aviso(e.message); }); }
+
+// ---------------- instalação ----------------
+function telaInstalar() {
+  var u = location.origin + "/gps";
+  main.innerHTML = '<div class="cartao"><h3>📱 Opção 1 — Celular como rastreador (grátis, para testar ou para frota com celular)</h3><ol>' +
+    '<li>No celular que fica no veículo, instale o app gratuito <b>Traccar Client</b>.</li><li>Em <b>Identificador do dispositivo</b>, coloque o mesmo ID cadastrado no veículo (ex.: <code>cel-joao</code>).</li>' +
+    '<li>Em <b>URL do servidor</b>, coloque:</li></ol><pre>' + esc(u) + '</pre><ol start="4"><li>Ligue o serviço e permita localização "o tempo todo".</li></ol>' +
+    '<p class="fraco">Sem instalar nada: abra <a href="/celular/" target="_blank">' + esc(location.origin) + '/celular/</a> no celular (só envia com a tela aberta). Lá também tem o botão de <b>simular um veículo andando</b>, bom para mostrar o sistema a um cliente.</p></div>' +
+    '<div class="cartao" style="margin-top:14px"><h3>📡 Opção 2 — Rastreador de chip (GT06, Suntech, Coban, Teltonika…)</h3>' +
+    '<p>Esses aparelhos falam um protocolo próprio por TCP, que o site não recebe direto. A ponte é o <b>Traccar</b> (programa gratuito) rodando num servidor barato (VPS). Ele entende mais de 200 modelos e repassa cada posição para este sistema.</p>' +
+    '<ol><li>Contrate uma VPS Linux simples e instale o Traccar (site oficial: traccar.org).</li><li>No arquivo <code>traccar.xml</code> do servidor, acrescente:</li></ol>' +
+    '<pre>&lt;entry key="forward.enable"&gt;true&lt;/entry&gt;\n&lt;entry key="forward.type"&gt;json&lt;/entry&gt;\n&lt;entry key="forward.url"&gt;' + esc(u) + '&lt;/entry&gt;</pre>' +
+    '<ol start="3"><li>Configure o rastreador por SMS para mandar para o IP da VPS na porta do modelo (GT06 = porta 5023). Exemplo GT06: <code>SERVER,0,IP.DA.VPS,5023,0#</code> (confira no manual do seu modelo).</li>' +
+    '<li>Coloque um chip de dados (M2M ou pré-pago com internet) no rastreador.</li><li>Quando ele mandar a primeira posição, aparece na aba <b>Aparelhos novos</b>. É só vincular.</li></ol></div>';
+}
+
+// ---------------- configurações ----------------
+function telaConfig() {
+  var c = D.cfg;
+  main.innerHTML = '<div class="cartao" style="max-width:640px"><h3>Configurações</h3>' +
+    '<label>Nome da empresa (aparece para os clientes)</label><input id="gE" value="' + esc(c.empresa) + '">' +
+    '<label>WhatsApp de atendimento</label><input id="gW" type="tel" value="' + esc(c.whatsapp) + '">' +
+    '<label>Cidade</label><input id="gC" value="' + esc(c.cidade) + '">' +
+    '<label>Dias de tolerância depois do vencimento (depois disso o cliente perde o acesso sozinho)</label><input id="gT" type="number" min="0" max="60" value="' + c.toleranciaDias + '">' +
+    '<label>Planos da página de vendas (um por linha: Nome | Preço | Descrição | * para destacar)</label><textarea id="gP" rows="5" placeholder="Essencial | R$ 59,90/mês | Localização ao vivo e histórico\nCompleto | R$ 79,90/mês | Tudo + cerca virtual | *">' + esc(c.planos) + "</textarea>" +
+    '<button class="btn" style="margin-top:14px" id="ok">Salvar</button>' +
+    '<p class="fraco" style="margin-top:16px">Página de vendas: <a href="/" target="_blank">' + esc(location.origin) + '</a><br>Login dos clientes: <a href="/entrar/" target="_blank">' + esc(location.origin) + "/entrar/</a></p></div>";
+  document.getElementById("ok").onclick = function () {
+    api("salvarConfig", { empresa: val("gE"), whatsapp: val("gW"), cidade: val("gC"), toleranciaDias: val("gT"), planos: document.getElementById("gP").value })
+      .then(function () { aviso("Salvo ✔"); carregar(); }).catch(function (e) { aviso(e.message); });
+  };
+}
+
+function val(id) { return document.getElementById(id).value; }
+function modal(html) { fechaModal(); var m = document.createElement("div"); m.className = "modal"; m.id = "modal"; m.innerHTML = '<div class="cartao">' + html + '<button class="btn sec" style="width:100%;margin-top:10px" onclick="fechaModal()">Fechar</button></div>'; m.onclick = function (e) { if (e.target === m) fechaModal(); }; document.body.appendChild(m); }
+function fechaModal() { var m = document.getElementById("modal"); if (m) m.remove(); }
+function sair() { api("sair").finally(function () { salvarTk(""); location.href = "/entrar/#dono"; }); }
+
+carregar();
+setInterval(function () { if (!document.hidden && !document.getElementById("modal") && (aba === "clientes" || aba === "novos")) carregar(); }, 30000);
+</script>
+</body>
+</html>

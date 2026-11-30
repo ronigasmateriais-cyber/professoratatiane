@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Entrar · Rastreamento</title>
+<meta name="theme-color" content="#0f2038">
+<link rel="icon" href="/icone-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/painel/manifest.webmanifest">
+<link rel="stylesheet" href="/comum.css">
+<style>
+body{min-height:100vh;display:grid;place-items:center;background:linear-gradient(160deg,#0f2038,#173a63);padding:16px}
+.cartao{width:100%;max-width:380px;padding:24px}
+.topo{text-align:center;margin-bottom:8px}
+.topo img{width:64px;height:64px;border-radius:16px}
+.btn{width:100%;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="cartao">
+  <div class="topo"><img src="/icone-192.png" alt=""><h2 id="titulo" style="margin-top:10px">Área do cliente</h2></div>
+  <form id="fCli">
+    <label for="fone">Seu WhatsApp (com DDD)</label>
+    <input id="fone" type="tel" inputmode="tel" autocomplete="username" placeholder="(16) 99999-9999" required>
+    <label for="senha">Senha</label>
+    <input id="senha" type="password" autocomplete="current-password" required>
+    <button class="btn" type="submit">Entrar</button>
+    <p class="fraco" style="text-align:center">Esqueceu a senha? <a id="zap" href="#">Fale com a gente</a></p>
+  </form>
+  <form id="fAdm" class="oculto">
+    <label for="chave">Senha do dono</label>
+    <input id="chave" type="password" autocomplete="current-password" required>
+    <button class="btn" type="submit">Entrar no painel do dono</button>
+  </form>
+  <p style="text-align:center;margin:10px 0 0"><a href="#" id="troca" class="fraco">Sou o dono do sistema</a></p>
+</div>
+<script src="/comum.js"></script>
+<script>
+var dono = location.hash === "#dono";
+function modo() {
+  document.getElementById("fCli").classList.toggle("oculto", dono);
+  document.getElementById("fAdm").classList.toggle("oculto", !dono);
+  document.getElementById("titulo").textContent = dono ? "Painel do dono" : "Área do cliente";
+  document.getElementById("troca").textContent = dono ? "Sou cliente" : "Sou o dono do sistema";
+}
+modo();
+document.getElementById("troca").onclick = function (e) { e.preventDefault(); dono = !dono; modo(); };
+function entrar(dados, btn) {
+  btn.disabled = true;
+  api("entrar", dados).then(function (r) {
+    salvarTk(r.tk); location.href = r.tipo === "admin" ? "/admin/" : "/painel/";
+  }).catch(function (e) { aviso(e.message); btn.disabled = false; });
+}
+document.getElementById("fCli").onsubmit = function (e) {
+  e.preventDefault();
+  entrar({ fone: document.getElementById("fone").value, senha: document.getElementById("senha").value }, this.querySelector("button"));
+};
+document.getElementById("fAdm").onsubmit = function (e) {
+  e.preventDefault();
+  entrar({ chave: document.getElementById("chave").value }, this.querySelector("button"));
+};
+api("info").then(function (c) {
+  document.getElementById("zap").href = linkZap(c.whatsapp, "Olá! Esqueci minha senha do rastreamento.");
+}).catch(function () {});
+</script>
+</body>
+</html>

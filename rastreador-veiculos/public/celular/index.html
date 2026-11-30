@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Celular rastreador</title>
+<meta name="theme-color" content="#0f2038">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icone-192.png">
+<link rel="stylesheet" href="/comum.css">
+<style>
+body{padding:16px;max-width:520px;margin:0 auto}
+.grande{font-size:3rem;text-align:center;margin:6px 0}
+#st{text-align:center;font-weight:700}
+.btn{width:100%;margin-top:10px}
+code{background:#eef2f7;padding:2px 6px;border-radius:6px;word-break:break-all}
+</style>
+</head>
+<body>
+<div class="cartao">
+  <h2>📱 Celular como rastreador</h2>
+  <p class="fraco">Esta tela manda a localização deste celular para o sistema. Use para testar, ou num veículo que ainda não tem rastreador.</p>
+  <label for="id">Identificador do aparelho (o mesmo cadastrado no veículo)</label>
+  <input id="id" placeholder="ex.: cel-joao">
+  <div class="grande" id="ic">📍</div>
+  <div id="st" class="fraco">Parado</div>
+  <div class="fraco" id="det" style="text-align:center;min-height:1.4em"></div>
+  <button class="btn" id="liga">Começar a enviar minha localização</button>
+  <button class="btn sec" id="sim">🧪 Simular um veículo andando (demonstração)</button>
+</div>
+<div class="cartao" style="margin-top:14px">
+  <h3>Para rastrear com a tela desligada</h3>
+  <p class="fraco">O navegador só envia com esta tela aberta. Para o celular mandar a posição o tempo todo, mesmo no bolso:</p>
+  <ol class="fraco">
+    <li>Instale o app gratuito <b>Traccar Client</b> (Play Store ou App Store).</li>
+    <li>Em <b>Identificador do dispositivo</b>, coloque o identificador do veículo.</li>
+    <li>Em <b>URL do servidor</b>, coloque: <code id="url"></code></li>
+    <li>Ligue o serviço e permita a localização <b>"o tempo todo"</b>.</li>
+  </ol>
+</div>
+<script src="/comum.js"></script>
+<script>
+var q = new URLSearchParams(location.search), campo = document.getElementById("id");
+campo.value = q.get("id") || localStorage.getItem("rastreio_cel") || "";
+document.getElementById("url").textContent = location.origin + "/gps";
+var watch = null, timerSim = null, lock = null, enviados = 0, ultEnvio = 0, ult = null;
+
+function st(t, d, ic) { document.getElementById("st").textContent = t; document.getElementById("det").textContent = d || ""; if (ic) document.getElementById("ic").textContent = ic; }
+function enviar(lat, lng, kmh, rumo) {
+  var id = campo.value.trim();
+  return fetch("/gps", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: id, lat: lat, lon: lng, kmh: kmh, rumo: rumo, t: Date.now() }) })
+    .then(function (r) { if (!r.ok) throw 0; enviados++; st("Enviando ✔", enviados + " posições enviadas · " + Math.round(kmh) + " km/h", "🛰️"); })
+    .catch(function () { st("Sem internet", "Vai tentar de novo sozinho", "⚠️"); });
+}
+function manterLigada() { if ("wakeLock" in navigator) navigator.wakeLock.request("screen").then(function (l) { lock = l; }).catch(function () {}); }
+document.addEventListener("visibilitychange", function () { if (!document.hidden && (watch !== null || timerSim)) manterLigada(); });
+function parar() {
+  if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null;
+  clearInterval(timerSim); timerSim = null; if (lock) lock.release(); lock = null;
+  document.getElementById("liga").textContent = "Começar a enviar minha localização";
+  document.getElementById("sim").textContent = "🧪 Simular um veículo andando (demonstração)";
+  st("Parado", "", "📍");
+}
+function ok() {
+  if (campo.value.trim().length < 3) { aviso("Digite o identificador do aparelho."); campo.focus(); return false; }
+  localStorage.setItem("rastreio_cel", campo.value.trim()); return true;
+}
+document.getElementById("liga").onclick = function () {
+  if (watch !== null) return parar();
+  if (!ok()) return; parar();
+  if (!navigator.geolocation) return aviso("Este celular não tem localização.");
+  st("Procurando GPS…", "Permita a localização", "🔎"); manterLigada();
+  this.textContent = "Parar";
+  watch = navigator.geolocation.watchPosition(function (p) {
+    var c = p.coords, agora = Date.now();
+    if (agora - ultEnvio < 4000) return; ultEnvio = agora;
+    enviar(c.latitude, c.longitude, c.speed > 0 ? c.speed * 3.6 : 0, c.heading || 0);
+  }, function (e) { st("Sem permissão de localização", e.message, "⛔"); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 });
+};
+document.getElementById("sim").onclick = function () {
+  if (timerSim) return parar();
+  if (!ok()) return; parar();
+  var b = this; b.textContent = "Parar a simulação"; manterLigada();
+  function comecar(lat0, lng0) {
+    var ang = 0, R = 0.006; // ~650 m de raio
+    timerSim = setInterval(function () {
+      ang += 0.06;
+      var lat = lat0 + R * Math.sin(ang), lng = lng0 + R * 1.15 * Math.cos(ang);
+      var rumo = ((Math.atan2(Math.cos(ang) * 1.15 * -1, Math.sin(ang)) * 180 / Math.PI) + 360 + 180) % 360;
+      var kmh = 35 + Math.round(25 * Math.abs(Math.sin(ang * 2.3)));
+      enviar(lat, lng, kmh, rumo);
+    }, 3000);
+  }
+  if (navigator.geolocation) navigator.geolocation.getCurrentPosition(function (p) { comecar(p.coords.latitude, p.coords.longitude); }, function () { comecar(-21.2116, -47.5958); }, { timeout: 8000 });
+  else comecar(-21.2116, -47.5958);
+};
+</script>
+</body>
+</html>

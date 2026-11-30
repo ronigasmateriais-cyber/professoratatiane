@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Localização ao vivo</title>
+<meta name="theme-color" content="#0f2038">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icone-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="/comum.css">
+<style>
+html,body{height:100%;overflow:hidden}
+#mapa{position:fixed;inset:0}
+.info{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:600;max-width:440px;margin:0 auto}
+</style>
+</head>
+<body>
+<div id="mapa"></div>
+<div class="cartao info" id="info"><p class="fraco">Carregando…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="/comum.js"></script>
+<script>
+var link = location.pathname.split("/").pop() || new URLSearchParams(location.search).get("l") || "";
+var mapa = novoMapa("mapa"), mk = null, primeira = true;
+function atualizar() {
+  api("ver", { link: link }).then(function (r) {
+    var v = { tipo: r.tipo, placa: r.placa, nome: r.nome, pos: r.pos }, st = statusVeiculo(r.pos);
+    var h = "<b>" + (EMOJI[r.tipo] || "") + " " + esc(r.nome) + (r.placa ? " · " + esc(r.placa) : "") + '</b><br><span class="selo s-' + st.k + '">' + esc(st.txt) + "</span>";
+    if (r.pos) {
+      var ll = [r.pos.lat, r.pos.lng];
+      if (!mk) mk = L.marker(ll, { icon: iconeVeiculo(v) }).addTo(mapa); else { mk.setLatLng(ll); mk.setIcon(iconeVeiculo(v)); }
+      if (primeira) { mapa.setView(ll, 16); primeira = false; } else mapa.panTo(ll);
+      h += ' <span class="fraco">atualizado ' + haQuanto(r.pos.t) + '</span><div class="fraco" id="end"></div>' +
+        '<a class="btn sec peq" style="margin-top:8px" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + r.pos.lat + "," + r.pos.lng + '">🧭 Como chegar</a>';
+      endereco(r.pos.lat, r.pos.lng).then(function (t) { var e = document.getElementById("end"); if (e) e.textContent = t; });
+    }
+    h += '<div class="fraco" style="font-size:.78rem;margin-top:6px">Link de ' + esc(r.empresa) + " · válido até " + dataHora(r.exp) + "</div>";
+    document.getElementById("info").innerHTML = h;
+  }).catch(function (e) {
+    document.getElementById("info").innerHTML = "<b>" + esc(e.message) + '</b><p class="fraco">Peça um link novo para quem te enviou.</p>';
+    clearInterval(t);
+  });
+}
+var t = setInterval(function () { if (!document.hidden) atualizar(); }, 8000);
+atualizar();
+</script>
+</body>
+</html>

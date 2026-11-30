@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rastreamento Veicular</title>
+<meta name="description" content="Rastreamento de carros, motos e caminhões em tempo real pelo celular. Histórico de trajetos, cerca virtual e alerta de velocidade.">
+<meta name="theme-color" content="#0f2038">
+<link rel="icon" href="/icone-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/comum.css">
+<style>
+header{background:linear-gradient(160deg,#0f2038 0%,#173a63 100%);color:#fff;padding:20px 16px 56px}
+.topo{max-width:1040px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.marca{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.15rem}
+.marca img{width:36px;height:36px;border-radius:9px}
+.hero{max-width:1040px;margin:40px auto 0;display:grid;gap:28px;align-items:center}
+@media(min-width:860px){.hero{grid-template-columns:1.1fr .9fr}}
+.hero h1{font-size:clamp(1.9rem,5vw,3rem);letter-spacing:-.02em}
+.hero h1 span{color:#4ade80}
+.hero p{font-size:1.1rem;color:#cbd5e1;max-width:34em}
+.tel{background:#0b1729;border-radius:28px;padding:10px;box-shadow:0 30px 60px #0007;max-width:330px;margin:0 auto;width:100%}
+.tel .tela{border-radius:20px;overflow:hidden;background:#e8eef5;aspect-ratio:9/15;position:relative}
+.tel svg{width:100%;height:100%;display:block}
+.tel .info{position:absolute;left:10px;right:10px;bottom:10px;background:#fff;color:#0f2038;border-radius:14px;padding:10px 12px;font-size:.85rem;box-shadow:0 6px 18px #0002}
+main{max-width:1040px;margin:-28px auto 0;padding:0 16px 40px}
+.grade{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.rec .ic{font-size:1.7rem}
+.rec h3{margin:.4em 0 .2em;font-size:1.05rem}
+.rec p{margin:0;color:var(--fraco);font-size:.95rem}
+section{margin-top:44px}
+section>h2{font-size:1.6rem;text-align:center}
+section>.sub{text-align:center;color:var(--fraco);margin:-.2em 0 1.4em}
+.plano{display:flex;flex-direction:column;gap:6px;border:2px solid transparent}
+.plano.dest{border-color:var(--verde2)}
+.plano .preco{font-size:1.8rem;font-weight:800}
+.passos{counter-reset:p;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.passos .cartao{position:relative;padding-left:58px}
+.passos .cartao::before{counter-increment:p;content:counter(p);position:absolute;left:16px;top:16px;width:30px;height:30px;border-radius:50%;background:var(--azul);color:#fff;display:grid;place-items:center;font-weight:800}
+.faq details{background:#fff;border-radius:12px;padding:14px 16px;margin-bottom:8px;box-shadow:var(--sombra)}
+.faq summary{font-weight:700;cursor:pointer}
+footer{text-align:center;color:var(--fraco);font-size:.85rem;padding:24px 16px 90px}
+.flutua{position:fixed;right:16px;bottom:16px;z-index:50;border-radius:99px;box-shadow:0 8px 24px #25d36666}
+</style>
+</head>
+<body>
+<header>
+  <div class="topo">
+    <div class="marca"><img src="/icone-192.png" alt=""><span id="nomeEmpresa">Rastreamento</span></div>
+    <a class="btn peq sec" href="/entrar/">Área do cliente</a>
+  </div>
+  <div class="hero">
+    <div>
+      <h1>Saiba onde está seu veículo <span>a qualquer hora</span>, pelo celular.</h1>
+      <p>Rastreamento em tempo real para carros, motos, caminhões e frotas. Veja o trajeto do dia, receba alerta de velocidade e de saída da área, e compartilhe a localização com quem você quiser.</p>
+      <div class="linha" style="max-width:460px;margin-top:20px">
+        <a class="btn zap" id="ctaZap" href="#">💬 Quero rastrear meu veículo</a>
+        <a class="btn sec" href="#planos">Ver planos</a>
+      </div>
+    </div>
+    <div class="tel"><div class="tela">
+      <svg viewBox="0 0 300 500" xmlns="http://www.w3.org/2000/svg">
+        <rect width="300" height="500" fill="#e8eef5"/>
+        <g stroke="#fff" stroke-width="14" fill="none"><path d="M-10 120 H310"/><path d="M-10 300 H310"/><path d="M80 -10 V510"/><path d="M220 -10 V510"/><path d="M-10 420 L310 220"/></g>
+        <g fill="#d5e7d2"><rect x="95" y="135" width="110" height="150" rx="6"/><rect x="235" y="15" width="70" height="90" rx="6"/></g>
+        <path d="M30 470 L80 410 L80 300 L220 300 L220 120 L270 60" stroke="#16a34a" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 0"/>
+        <circle cx="30" cy="470" r="8" fill="#0f2038"/>
+        <circle cx="220" cy="200" r="17" fill="#16a34a" stroke="#fff" stroke-width="3"/><path d="M220 188 L228 207 L220 202 L212 207 Z" fill="#fff"/>
+      </svg>
+      <div class="info"><b>🚗 ABC-1D23</b> · <span style="color:#16a34a;font-weight:700">Andando · 48 km/h</span><br><span style="color:#5b6b80">Av. Brasil, 1200 · atualizado agora</span></div>
+    </div></div>
+  </div>
+</header>
+<main>
+  <div class="grade">
+    <div class="cartao rec"><div class="ic">📍</div><h3>Localização ao vivo</h3><p>O veículo andando no mapa, com velocidade e direção, atualizado a cada poucos segundos.</p></div>
+    <div class="cartao rec"><div class="ic">🗺️</div><h3>Histórico de trajetos</h3><p>Veja por onde passou em qualquer dia: quilômetros rodados, paradas e velocidade máxima.</p></div>
+    <div class="cartao rec"><div class="ic">🛡️</div><h3>Cerca virtual</h3><p>Marque uma área (casa, empresa, cidade) e seja avisado quando o veículo sair dela.</p></div>
+    <div class="cartao rec"><div class="ic">⚡</div><h3>Alerta de velocidade</h3><p>Defina o limite e saiba quando alguém passar dele. Ideal para frotas e filhos.</p></div>
+  </div>
+
+  <section>
+    <h2>Como funciona</h2>
+    <p class="sub">Sem complicação: a gente instala e você acompanha pelo celular.</p>
+    <div class="passos">
+      <div class="cartao"><b>Fale com a gente</b><br><span class="fraco">Escolha o plano e marque a instalação.</span></div>
+      <div class="cartao"><b>Instalamos o rastreador</b><br><span class="fraco">Aparelho discreto, ligado na bateria do veículo.</span></div>
+      <div class="cartao"><b>Acompanhe pelo celular</b><br><span class="fraco">Você recebe seu acesso e já vê o veículo no mapa.</span></div>
+    </div>
+  </section>
+
+  <section id="planos">
+    <h2>Planos</h2>
+    <p class="sub">Mensalidade fixa, sem surpresa. Pergunte pelo plano de frota.</p>
+    <div class="grade" id="listaPlanos"></div>
+  </section>
+
+  <section class="faq">
+    <h2>Dúvidas comuns</h2>
+    <details><summary>Funciona em qualquer veículo?</summary><p>Sim: carro, moto, caminhão, van, ônibus e máquinas. O rastreador é ligado na bateria e fica escondido.</p></details>
+    <details><summary>Preciso de internet no veículo?</summary><p>Não. O rastreador tem um chip de dados próprio, já incluso na mensalidade.</p></details>
+    <details><summary>Quantas pessoas podem ver?</summary><p>Você entra com seu WhatsApp e senha em quantos celulares quiser, e ainda pode mandar um link temporário da localização para outra pessoa.</p></details>
+    <details><summary>Como vejo o veículo?</summary><p>Pelo navegador do celular ou computador. Dá para colocar na tela inicial do celular como um aplicativo.</p></details>
+  </section>
+</main>
+<footer><span id="rodape">Rastreamento</span> · <a href="/entrar/">Área do cliente</a></footer>
+<a class="btn zap flutua" id="zapFlutua" href="#">💬 WhatsApp</a>
+<script src="/comum.js"></script>
+<script>
+var PADRAO = "Essencial | R$ 59,90/mês | Localização ao vivo, histórico de 90 dias, alerta de velocidade\nCompleto | R$ 79,90/mês | Tudo do Essencial + cerca virtual e alerta de ignição | *\nFrota | Sob consulta | A partir de 3 veículos, com preço especial por veículo";
+function planos(txt) {
+  var el = document.getElementById("listaPlanos"), h = "";
+  (txt || PADRAO).split("\n").map(function (l) { return l.split("|").map(function (x) { return x.trim(); }); })
+    .filter(function (p) { return p[0]; }).forEach(function (p) {
+      h += '<div class="cartao plano' + (p[3] === "*" ? " dest" : "") + '">' + (p[3] === "*" ? '<span class="selo s-andando" style="align-self:flex-start">Mais escolhido</span>' : "") +
+        "<h3>" + esc(p[0]) + '</h3><div class="preco">' + esc(p[1] || "") + '</div><p class="fraco">' + esc(p[2] || "") + "</p></div>";
+    });
+  el.innerHTML = h;
+}
+planos("");
+api("info").then(function (c) {
+  document.title = c.empresa + " · Rastreamento Veicular";
+  ["nomeEmpresa", "rodape"].forEach(function (i) { document.getElementById(i).textContent = c.empresa; });
+  if (c.planos) planos(c.planos);
+  var z = linkZap(c.whatsapp, "Olá! Quero saber sobre o rastreamento de veículo.");
+  document.getElementById("ctaZap").href = z; document.getElementById("zapFlutua").href = z;
+  if (!c.whatsapp) document.getElementById("zapFlutua").classList.add("oculto");
+}).catch(function () {});
+</script>
+</body>
+</html>

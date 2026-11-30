@@ -1,0 +1,22 @@
+# Rastreador de veículos (monitoramento por mensalidade).
+# Back-end: Netlify Functions (netlify/functions) + dados no Netlify Blobs.
+# A senha do dono fica na variável secreta ADMIN_CHAVE (configurada na Netlify, nunca no código).
+[build]
+  publish = "public"
+  functions = "netlify/functions"
+
+[[redirects]]
+  from = "/v/*"
+  to = "/ver/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin"
+  to = "/admin/"
+  status = 301
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "same-origin"
