@@ -1,0 +1,723 @@
+<title>Remap Studio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: oficina de remap — barra superior fixa, coluna lateral com ficha/mapas, área de trabalho em abas (tabela, 2D, hex, diferenças, checksum, ficha) */
+:root{
+  --bg:#eef2f4; --panel:#ffffff; --panel2:#f6f8f9; --line:#d3dce1; --fg:#13212b; --muted:#5a6b77;
+  --accent:#0a6f86; --accent-fg:#ffffff; --accent-soft:rgba(10,111,134,.12);
+  --ok:#1f7a45; --warn:#a8561c; --chg:#c4362a; --sel:rgba(10,111,134,.28);
+  --heatL:80%; --heatS:72%; --cellfg:#13212b;
+  --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0c1216; --panel:#131b21; --panel2:#18222a; --line:#25333d; --fg:#dde6eb; --muted:#8798a4;
+  --accent:#3bb6cf; --accent-fg:#04161b; --accent-soft:rgba(59,182,207,.14);
+  --ok:#59cf88; --warn:#e8a062; --chg:#ff6a5c; --sel:rgba(59,182,207,.32);
+  --heatL:33%; --heatS:58%; --cellfg:#eef4f7; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1216; --panel:#131b21; --panel2:#18222a; --line:#25333d; --fg:#dde6eb; --muted:#8798a4;
+  --accent:#3bb6cf; --accent-fg:#04161b; --accent-soft:rgba(59,182,207,.14);
+  --ok:#59cf88; --warn:#e8a062; --chg:#ff6a5c; --sel:rgba(59,182,207,.32);
+  --heatL:33%; --heatS:58%; --cellfg:#eef4f7; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14px;line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 10px;white-space:nowrap}
+button:hover{border-color:var(--accent)}
+button.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:600}
+button.danger{color:var(--chg)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,select,textarea{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 8px;min-width:0}
+input.num{width:6.5em;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+label.f input,label.f select,label.f textarea{color:var(--fg);font-size:14px}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--panel);border-bottom:1px solid var(--line);
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding-block:10px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.brand{font-family:var(--f-display);font-weight:700;font-size:24px;letter-spacing:.06em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.brand svg{flex:none}
+.fileinfo{font-family:var(--f-mono);font-size:12px;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 160px}
+.fileinfo b{color:var(--fg);font-weight:600}
+.actions{display:flex;flex-wrap:wrap;gap:6px}
+.app{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;padding-block:16px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
+.side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.box h3{margin:0 0 10px;font-family:var(--f-display);font-weight:600;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.maplist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;max-height:46vh;overflow:auto}
+.maplist li button{width:100%;text-align:left;border:0;background:none;border-radius:6px;padding:7px 8px;display:grid;grid-template-columns:1fr auto;gap:2px 8px;white-space:normal}
+.maplist li button:hover{background:var(--panel2)}
+.maplist li button.on{background:var(--accent-soft)}
+.maplist .mn{font-weight:500;line-height:1.25}
+.maplist .ma{font-family:var(--f-mono);font-size:11px;color:var(--muted);grid-column:1}
+.chip{font-family:var(--f-mono);font-size:11px;padding:1px 6px;border-radius:99px;border:1px solid var(--line);color:var(--muted);align-self:start;grid-row:1/span 2;grid-column:2}
+.chip.chg{color:var(--chg);border-color:var(--chg)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.found{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px}
+.found .fi{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+.found .fi span{font-family:var(--f-mono);min-width:0;overflow:hidden;text-overflow:ellipsis}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px;margin:0}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:500;min-width:0;overflow-wrap:anywhere}
+.main{min-width:0;display:flex;flex-direction:column;gap:12px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:8px 12px;font-family:var(--f-display);font-weight:600;font-size:16px;letter-spacing:.04em;color:var(--muted)}
+.tabs button.on{color:var(--fg);border-bottom-color:var(--accent)}
+.view{display:flex;flex-direction:column;gap:12px;min-width:0}
+.maphead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px}
+.maphead h2{margin:0;font-family:var(--f-display);font-weight:700;font-size:28px;letter-spacing:.01em;line-height:1.1;text-wrap:balance}
+.meta{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.props{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.props .sec{grid-column:1/-1;font-family:var(--f-display);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-size:13px;margin-top:4px}
+.props .wide{grid-column:span 2}
+.tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tools .g{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:0}
+.tools .g span{font-size:12px;color:var(--muted)}
+.selinfo{font-family:var(--f-mono);font-size:12px;color:var(--muted);min-height:1.4em}
+.gridwrap{overflow:auto;max-height:62vh;background:var(--panel);border:1px solid var(--line);border-radius:10px;outline-offset:-2px}
+table.grid{border-collapse:separate;border-spacing:0;font-family:var(--f-mono);font-size:12px;font-variant-numeric:tabular-nums;user-select:none}
+table.grid th{position:sticky;background:var(--panel2);color:var(--muted);font-weight:600;padding:5px 7px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);z-index:1;text-align:right}
+table.grid thead th{top:0}
+table.grid tbody th{left:0}
+table.grid th.corner{left:0;top:0;z-index:3;font-family:var(--f-body);font-size:11px;text-align:left;font-weight:500}
+table.grid td{padding:5px 7px;text-align:right;border-right:1px solid rgba(127,127,127,.18);border-bottom:1px solid rgba(127,127,127,.18);color:var(--cellfg);cursor:cell;min-width:54px;position:relative}
+table.grid td.chg{box-shadow:inset 0 0 0 2px var(--chg);font-weight:600}
+table.grid td.sel::after{content:"";position:absolute;inset:0;background:var(--sel);pointer-events:none}
+table.grid td.cur{outline:2px solid var(--fg);outline-offset:-2px}
+.chartwrap{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+.chartwrap canvas{width:100%;height:240px;display:block}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);flex-wrap:wrap;margin-top:6px}
+.empty{background:var(--panel);border:1px dashed var(--line);border-radius:10px;padding:28px;color:var(--muted);text-align:center}
+.hexbar,.wavebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hexinfo{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.hexwrap{height:60vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;position:relative;font-family:var(--f-mono);font-size:12.5px}
+#hexSpacer{position:relative;min-width:max-content}
+#hexRows{position:absolute;left:0;top:0;right:0}
+.hr{height:20px;line-height:20px;display:flex;gap:14px;padding:0 12px;white-space:pre}
+.ha{color:var(--muted)}
+.hb span{cursor:pointer;padding:0 1px;border-radius:2px}
+.hb span.x{color:var(--warn)}
+.hb span.m{color:var(--accent);font-weight:600}
+.hb span.d{background:var(--chg);color:#fff}
+.hb span.s{outline:2px solid var(--fg)}
+.hc{color:var(--muted)}
+.wavewrap{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+#wave{width:100%;height:280px;display:block;touch-action:none;cursor:crosshair}
+#wPos{width:100%}
+.tablewrap{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+table.list{border-collapse:collapse;width:100%;font-size:13px}
+table.list th,table.list td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.list th{color:var(--muted);font-weight:500;font-size:12px;background:var(--panel2)}
+table.list td.mono{font-family:var(--f-mono);font-size:12px;font-variant-numeric:tabular-nums}
+.stats{display:flex;flex-wrap:wrap;gap:24px}
+.stat .n{font-family:var(--f-display);font-size:32px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.stat .l{font-size:12px;color:var(--muted)}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-weight:600;font-size:12px;border:1px solid currentColor}
+.pill.ok{color:var(--ok)} .pill.bad{color:var(--chg)} .pill.na{color:var(--muted)}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.formgrid .full{grid-column:1/-1}
+.note{font-size:13px;color:var(--muted);max-width:75ch;margin:0}
+.note b{color:var(--fg)}
+.status{position:sticky;bottom:0;z-index:9;background:var(--panel);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 22px;font-family:var(--f-mono);font-size:12px;color:var(--muted);
+  padding-block:7px calc(7px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.status b{color:var(--fg)}
+.toast{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(52px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 14px;border-radius:8px;z-index:20;max-width:min(420px,calc(100vw - 32px));box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.warnbox{border-left:3px solid var(--warn);padding:8px 12px;background:var(--panel);border-radius:0 8px 8px 0;font-size:13px;color:var(--muted);max-width:80ch}
+.warnbox b{color:var(--fg)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header class="top">
+  <div class="brand">
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13 L19 7" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round"/><circle cx="13" cy="13" r="2" fill="currentColor"/><path d="M5.5 17.5h3M17.5 17.5h3" stroke="currentColor" stroke-width="1.6"/></svg>
+    Remap Studio
+  </div>
+  <div class="fileinfo" id="fileInfo">Nenhum arquivo</div>
+  <div class="actions">
+    <button class="pri" id="bOpen">Abrir arquivo da ECU</button>
+    <button id="bDemo">Exemplo</button>
+    <button id="bUndo" title="Ctrl+Z">Desfazer</button>
+    <button id="bRedo" title="Ctrl+Y">Refazer</button>
+    <button id="bSave">Salvar modificado</button>
+    <button id="bPrj">Salvar projeto</button>
+    <button id="bPrjOpen">Abrir projeto</button>
+  </div>
+  <input type="file" id="fBin" hidden>
+  <input type="file" id="fPrj" accept=".json,application/json" hidden>
+</header>
+
+<div class="app">
+  <aside class="side">
+    <section class="box">
+      <h3>Serviço</h3>
+      <dl class="kv" id="sideFicha"></dl>
+    </section>
+    <section class="box">
+      <h3>Mapas <span class="row"><button id="bNewMap" title="Criar definição de mapa">+ Novo</button><button id="bFind">Procurar</button></span></h3>
+      <ul class="maplist" id="mapList"></ul>
+      <div class="found" id="found" hidden></div>
+    </section>
+  </aside>
+
+  <main class="main">
+    <nav class="tabs" role="tablist" id="tabs">
+      <button data-v="map" class="on">Mapa</button>
+      <button data-v="wave">Visão 2D</button>
+      <button data-v="hex">Hex</button>
+      <button data-v="diff">Diferenças</button>
+      <button data-v="cs">Checksum</button>
+      <button data-v="ficha">Ficha do serviço</button>
+    </nav>
+
+    <section class="view" id="v-map">
+      <div id="mEmpty" class="empty" hidden>Abra um arquivo e selecione um mapa na lista, ou use <b>Procurar</b> para localizar mapas automaticamente.</div>
+      <div id="mBody">
+        <div class="view">
+          <div class="maphead">
+            <div style="min-width:0"><h2 id="mName"></h2><div class="meta" id="mMeta"></div></div>
+            <div class="row">
+              <label class="row" style="font-size:13px"><input type="checkbox" id="cDiff"> Mostrar diferença %</label>
+              <button id="bProps">Propriedades</button>
+            </div>
+          </div>
+          <form class="props" id="props" hidden>
+            <label class="f wide">Nome<input id="pName"></label>
+            <label class="f">Endereço (hex)<input id="pAddr" class="num"></label>
+            <label class="f">Linhas<input id="pRows" type="number" min="1" max="64" class="num"></label>
+            <label class="f">Colunas<input id="pCols" type="number" min="1" max="64" class="num"></label>
+            <label class="f">Tipo de dado<select id="pType"></select></label>
+            <label class="f">Fator<input id="pFactor" class="num"></label>
+            <label class="f">Offset<input id="pOffset" class="num"></label>
+            <label class="f">Casas decimais<input id="pDec" type="number" min="0" max="5" class="num"></label>
+            <label class="f">Unidade<input id="pUnit"></label>
+            <div class="sec">Eixo X (colunas)</div>
+            <label class="f">Endereço (hex)<input id="pXAddr" class="num" placeholder="sem eixo"></label>
+            <label class="f">Fator<input id="pXFactor" class="num"></label>
+            <label class="f">Offset<input id="pXOffset" class="num"></label>
+            <label class="f">Unidade<input id="pXUnit"></label>
+            <div class="sec">Eixo Y (linhas)</div>
+            <label class="f">Endereço (hex)<input id="pYAddr" class="num" placeholder="sem eixo"></label>
+            <label class="f">Fator<input id="pYFactor" class="num"></label>
+            <label class="f">Offset<input id="pYOffset" class="num"></label>
+            <label class="f">Unidade<input id="pYUnit"></label>
+            <div class="sec row" style="justify-content:space-between">
+              <span></span>
+              <span class="row"><button type="button" class="danger" id="bDelMap">Excluir mapa</button><button class="pri" type="submit">Aplicar</button></span>
+            </div>
+          </form>
+          <div class="tools">
+            <div class="g"><span>Valor</span><input id="tVal" class="num" inputmode="decimal"><button data-op="set">Definir</button></div>
+            <div class="g"><input id="tPct" class="num" value="5" style="width:4.5em" inputmode="decimal"><span>%</span><button data-op="pctUp">+ %</button><button data-op="pctDn">− %</button></div>
+            <div class="g"><span>Passo</span><input id="tStep" class="num" value="1" style="width:4.5em" inputmode="decimal"><button data-op="stepUp">+</button><button data-op="stepDn">−</button></div>
+            <div class="g"><button data-op="interpH" title="Interpola cada linha entre a primeira e a última coluna selecionada">Interpolar ↔</button><button data-op="interpV" title="Interpola cada coluna entre a primeira e a última linha selecionada">Interpolar ↕</button><button data-op="smooth">Suavizar</button><button data-op="restore">Voltar ao original</button></div>
+          </div>
+          <div class="selinfo" id="selInfo"></div>
+          <div class="gridwrap" id="gridWrap" tabindex="0" aria-label="Tabela do mapa"></div>
+          <div class="chartwrap"><canvas id="mChart"></canvas><div class="legend"><span>Linha cheia: valor atual</span><span>Tracejada: original</span><span>Cor: da primeira (azul) à última linha (vermelho)</span></div></div>
+          <p class="note">Clique e arraste para selecionar células. Setas movem, Shift+setas ampliam a seleção, <b>+</b> e <b>−</b> aplicam o passo, digitar um número preenche o campo Valor e Enter grava. Sem seleção, as ferramentas valem para o mapa inteiro.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="v-wave" hidden>
+      <div class="wavebar">
+        <label class="row">Início <input id="wStart" class="num"></label>
+        <label class="row">Tipo <select id="wType"><option value="u16be">16 bit (Motorola)</option><option value="u16le">16 bit (Intel)</option><option value="u8">8 bit</option></select></label>
+        <label class="row">Faixa <select id="wSpan"><option value="512">512 bytes</option><option value="2048" selected>2 KB</option><option value="8192">8 KB</option><option value="32768">32 KB</option><option value="131072">128 KB</option><option value="0">Arquivo todo</option></select></label>
+        <button id="wPrev">◀</button><button id="wNext">▶</button>
+      </div>
+      <input type="range" id="wPos" min="0" max="0" step="2" aria-label="Posição no arquivo">
+      <div class="wavewrap"><canvas id="wave"></canvas></div>
+      <div class="hexinfo" id="wInfo">Passe o mouse para ver endereço e valor. Clique para abrir no Hex, arraste para selecionar uma faixa.</div>
+      <div class="tools" id="wSel" hidden>
+        <span class="hexinfo" id="wSelTxt"></span>
+        <div class="g"><span>Colunas</span><input id="wCols" class="num" value="16" style="width:4em"></div>
+        <button class="pri" id="bWaveMap">Criar mapa com a seleção</button>
+      </div>
+      <p class="note">Mapas aparecem como “degraus” e ondas regulares no meio do código. Faixas sombreadas já estão definidas como mapa; traços vermelhos no topo marcam bytes alterados.</p>
+    </section>
+
+    <section class="view" id="v-hex" hidden>
+      <div class="hexbar">
+        <label class="row">Ir para <input id="hGo" class="num" placeholder="0x8000"></label><button id="bGo">Ir</button>
+        <span class="hexinfo" id="hInfo">Clique em um byte.</span>
+      </div>
+      <div class="hexbar">
+        <label class="row">Novo valor (hex) <input id="hNew" class="num" style="width:4em" maxlength="2"></label><button id="bHexW">Gravar byte</button>
+        <button id="bHexMap">Criar mapa neste endereço</button>
+      </div>
+      <div class="hexwrap" id="hexWrap"><div id="hexSpacer"><div id="hexRows"></div></div></div>
+      <p class="note"><span style="color:var(--accent);font-weight:600">Azul</span>: dados de mapa · <span style="color:var(--warn)">laranja</span>: eixos · <span style="background:var(--chg);color:#fff;padding:0 3px">vermelho</span>: alterado.</p>
+    </section>
+
+    <section class="view" id="v-diff" hidden>
+      <div class="stats" id="diffStats"></div>
+      <div class="tablewrap"><table class="list" id="diffTable"></table></div>
+    </section>
+
+    <section class="view" id="v-cs" hidden>
+      <div class="warnbox"><b>Checksum é obrigatório.</b> Gravar um arquivo com checksum errado pode deixar o carro sem partir. Muitas centrais (Bosch EDC/MED, Delphi, Siemens) têm vários checksums ou checksums criptografados: nesses casos, deixe a correção para a ferramenta de gravação (KESS, Autotuner, FLEX) ou para o plugin de checksum do WinOLS. Use esta tela para centrais simples, com um único checksum por soma ou CRC.</div>
+      <div class="formgrid">
+        <label class="f">Algoritmo<select id="csAlg">
+          <option value="sum8">Soma 8 bit</option>
+          <option value="sum16be">Soma 16 bit (Motorola)</option>
+          <option value="sum16le">Soma 16 bit (Intel)</option>
+          <option value="sum32be">Soma 32 bit (Motorola)</option>
+          <option value="crc32be">CRC32</option>
+        </select></label>
+        <label class="f">Início da faixa (hex)<input id="csStart" class="num"></label>
+        <label class="f">Fim da faixa (hex, inclusivo)<input id="csEnd" class="num"></label>
+        <label class="f">Onde fica gravado (hex)<input id="csStore" class="num"></label>
+        <div class="full row"><button id="bCsCalc">Calcular</button><button class="pri" id="bCsFix">Corrigir checksum</button></div>
+      </div>
+      <div class="formgrid" id="csResult"></div>
+    </section>
+
+    <section class="view" id="v-ficha" hidden>
+      <form class="formgrid" id="fichaForm">
+        <label class="f">Cliente<input id="fi_cliente"></label>
+        <label class="f">Telefone<input id="fi_telefone" inputmode="tel"></label>
+        <label class="f">Placa<input id="fi_placa" style="text-transform:uppercase"></label>
+        <label class="f">Veículo (marca, modelo, ano)<input id="fi_veiculo"></label>
+        <label class="f">Motor<input id="fi_motor"></label>
+        <label class="f">Combustível<select id="fi_comb"><option></option><option>Diesel</option><option>Flex</option><option>Gasolina</option><option>Etanol</option><option>GNV</option></select></label>
+        <label class="f">Central (ECU)<input id="fi_ecu" placeholder="Ex.: Bosch EDC17C46"></label>
+        <label class="f">Nº de hardware<input id="fi_hw"></label>
+        <label class="f">Nº de software<input id="fi_sw"></label>
+        <label class="f">Ferramenta de leitura<input id="fi_tool" placeholder="Ex.: KESS3, Autotuner"></label>
+        <label class="f">Método<select id="fi_metodo"><option></option><option>OBD</option><option>Bancada</option><option>Boot</option></select></label>
+        <label class="f">Quilometragem<input id="fi_km" inputmode="numeric"></label>
+        <label class="f">Potência original (cv)<input id="fi_cvo" inputmode="decimal"></label>
+        <label class="f">Torque original (kgfm)<input id="fi_tqo" inputmode="decimal"></label>
+        <label class="f">Potência após remap (cv)<input id="fi_cvn" inputmode="decimal"></label>
+        <label class="f">Torque após remap (kgfm)<input id="fi_tqn" inputmode="decimal"></label>
+        <label class="f">Valor do serviço (R$)<input id="fi_valor" inputmode="decimal"></label>
+        <label class="f">Data<input id="fi_data" type="date"></label>
+        <label class="f full">Observações<textarea id="fi_obs" rows="3"></textarea></label>
+        <div class="full row"><button type="button" class="pri" id="bReport">Baixar relatório (.txt)</button><span class="hexinfo">A ficha fica salva neste navegador e vai junto no arquivo do projeto.</span></div>
+      </form>
+      <div class="warnbox"><b>Legislação:</b> aumentar potência e torque é permitido, mas desligar DPF, EGR, catalisador ou Arla 32 é infração ambiental e de trânsito no Brasil (PROCONVE/CONAMA). Registre aqui o que foi alterado.</div>
+    </section>
+  </main>
+</div>
+<footer class="status" id="status"></footer>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hex=(n,p=6)=>"0x"+(n>>>0).toString(16).toUpperCase().padStart(p,"0");
+const parseHex=s=>{s=String(s??"").trim();if(!s)return null;s=s.replace(/^0x/i,"");if(!/^[0-9a-f]+$/i.test(s))return NaN;return parseInt(s,16)};
+const num=s=>{const v=parseFloat(String(s).replace(",","."));return v};
+const TYPES={
+  u8:{sz:1,min:0,max:255,label:"8 bit sem sinal"},
+  s8:{sz:1,min:-128,max:127,label:"8 bit com sinal"},
+  u16be:{sz:2,min:0,max:65535,be:true,label:"16 bit Motorola"},
+  s16be:{sz:2,min:-32768,max:32767,be:true,label:"16 bit Motorola c/ sinal"},
+  u16le:{sz:2,min:0,max:65535,be:false,label:"16 bit Intel"},
+  s16le:{sz:2,min:-32768,max:32767,be:false,label:"16 bit Intel c/ sinal"}
+};
+const S={name:"",orig:null,cur:null,maps:[],sel:null,undo:[],redo:[],view:"map",rect:null,cursor:{r:0,c:0},anchor:{r:0,c:0},
+  showDiff:false,hexSel:null,mask:null,cs:{alg:"sum16be",start:0,end:0,store:0,set:false},found:[],nextId:1,wSel:null};
+
+/* ---------- leitura e escrita ---------- */
+function rd(buf,a,t){const T=TYPES[t];if(a<0||a+T.sz>buf.length)return 0;let v;
+  if(T.sz===1)v=buf[a];else v=T.be?(buf[a]<<8)|buf[a+1]:buf[a]|(buf[a+1]<<8);
+  if(T.min<0){const lim=T.sz===1?128:32768;if(v>=lim)v-=lim*2}return v}
+function wr(a,t,v,patch){const T=TYPES[t];if(a<0||a+T.sz>S.cur.length)return;v=Math.round(Math.min(T.max,Math.max(T.min,v)));
+  if(v<0)v+=T.sz===1?256:65536;const bytes=T.sz===1?[v&255]:T.be?[(v>>8)&255,v&255]:[v&255,(v>>8)&255];
+  bytes.forEach((b,i)=>{const ad=a+i;if(S.cur[ad]!==b){patch.push([ad,S.cur[ad],b]);S.cur[ad]=b}})}
+function commit(patch){if(!patch.length)return;S.undo.push(patch);if(S.undo.length>300)S.undo.shift();S.redo=[];refresh()}
+function undo(){const p=S.undo.pop();if(!p)return;for(let i=p.length-1;i>=0;i--)S.cur[p[i][0]]=p[i][1];S.redo.push(p);refresh();toast("Desfeito")}
+function redo(){const p=S.redo.pop();if(!p)return;for(const x of p)S.cur[x[0]]=x[2];S.undo.push(p);refresh();toast("Refeito")}
+
+const axType=t=>t.replace("s","u");
+const cellAddr=(m,r,c)=>m.addr+(r*m.cols+c)*TYPES[m.type].sz;
+const val=(m,buf,r,c)=>rd(buf,cellAddr(m,r,c),m.type)*m.factor+m.offset;
+function axisVals(m,ax){const n=ax==="x"?m.cols:m.rows,a=ax==="x"?m.xAddr:m.yAddr,f=ax==="x"?m.xFactor:m.yFactor,o=ax==="x"?m.xOffset:m.yOffset,t=axType(m.type),sz=TYPES[t].sz;
+  const out=[];for(let i=0;i<n;i++)out.push(a==null?i:rd(S.cur,a+i*sz,t)*f+o);return out}
+const decFor=f=>f>=1?0:Math.min(4,Math.ceil(-Math.log10(f)-1e-9));
+const fmt=(v,d)=>Number.isFinite(v)?v.toFixed(d):"—";
+function mapEnd(m){return m.addr+m.rows*m.cols*TYPES[m.type].sz}
+function changedCells(m){let n=0;const sz=TYPES[m.type].sz;for(let a=m.addr;a<mapEnd(m);a+=sz){for(let k=0;k<sz;k++)if(S.cur[a+k]!==S.orig[a+k]){n++;break}}return n}
+function curMap(){return S.maps.find(m=>m.id===S.sel)||null}
+
+/* ---------- arquivo de exemplo ---------- */
+function makeDemo(){
+  const N=65536,b=new Uint8Array(N);let s=20261130;const rnd=()=>((s=(Math.imul(s,1103515245)+12345)>>>0)/4294967296);
+  for(let i=0;i<0x6000;i++)b[i]=Math.floor(rnd()*256);
+  b.fill(0xFF,0x6000,0x7000);
+  const id="DEMO-ECU EDC-SIM 2.0 TDI 120KW  SW:9921347 HW:0281-DEMO";for(let i=0;i<id.length;i++)b[0x7000+i]=id.charCodeAt(i);
+  for(let i=0x7100;i<N;i++)b[i]=rnd()<.55?0:Math.floor(rnd()*256);
+  const w16=(a,v)=>{v=((Math.round(v)%65536)+65536)%65536;b[a]=v>>8;b[a+1]=v&255};
+  let p=0x8000;const defs=[];
+  const gap=()=>{const g=24+Math.floor(rnd()*40)*2;for(let i=0;i<g;i++)b[p+i]=Math.floor(rnd()*256);p+=g};
+  function put2D(xs,ys,f){w16(p,xs.length);w16(p+2,ys.length);p+=4;const xa=p;xs.forEach((v,i)=>w16(p+2*i,v));p+=2*xs.length;const ya=p;ys.forEach((v,i)=>w16(p+2*i,v));p+=2*ys.length;const da=p;
+    for(let r=0;r<ys.length;r++)for(let c=0;c<xs.length;c++){w16(p,f(xs[c],ys[r]));p+=2}gap();return{xa,ya,da}}
+  function put1D(xs,f){w16(p,xs.length);p+=2;const xa=p;xs.forEach((v,i)=>w16(p+2*i,v));p+=2*xs.length;const da=p;xs.forEach(x=>{w16(p,f(x));p+=2});gap();return{xa,da}}
+  const rpm=[750,1000,1250,1500,1750,2000,2250,2500,2750,3000,3250,3500,3750,4000,4250,4500];
+  const shape=r=>Math.max(.35,Math.min(1,.45+.55*Math.min(1,(r-750)/1250))-(r>3000?(r-3000)/1500*.32:0));
+  let o=put2D(rpm,[0,5,10,20,30,40,50,60,70,80,90,100],(r,pd)=>100*(2+pd/100*48*shape(r)));
+  defs.push({name:"Combustível pelo pedal",cat:"Injeção",addr:o.da,rows:12,cols:16,type:"u16be",factor:.01,offset:0,dec:2,unit:"mg/curso",xAddr:o.xa,xFactor:1,xOffset:0,xUnit:"rpm",yAddr:o.ya,yFactor:1,yOffset:0,yUnit:"% pedal"});
+  o=put2D(rpm,[200,300,400,500,600,700,800,900,1000,1100],(r,air)=>100*Math.min(55,air/(1.22*14.5)*(r<1500?.85:1)));
+  defs.push({name:"Limitador de fumaça",cat:"Injeção",addr:o.da,rows:10,cols:16,type:"u16be",factor:.01,offset:0,dec:2,unit:"mg/curso",xAddr:o.xa,xFactor:1,xOffset:0,xUnit:"rpm",yAddr:o.ya,yFactor:1,yOffset:0,yUnit:"mg ar/curso"});
+  o=put2D(rpm,[0,5,10,15,20,25,30,35,40,45],(r,iq)=>1000+Math.min(1,iq/40)*1350*Math.min(1,Math.max(.25,(r-750)/1500))*(r>3500?1-(r-3500)/4000:1));
+  defs.push({name:"Pressão de turbo alvo",cat:"Turbo",addr:o.da,rows:10,cols:16,type:"u16be",factor:1,offset:0,dec:0,unit:"mbar",xAddr:o.xa,xFactor:1,xOffset:0,xUnit:"rpm",yAddr:o.ya,yFactor:100,yOffset:0,yUnit:"mg/curso"});
+  o=put2D(rpm,[0,500,1000,1500,2000,2500,3000,3500,4000,4500,5000,5500],(r,iq)=>(-2+r/4500*14+iq/5500*4)/0.0234375);
+  defs.push({name:"Avanço de injeção principal",cat:"Injeção",addr:o.da,rows:12,cols:16,type:"s16be",factor:.0234375,offset:0,dec:2,unit:"° APMS",xAddr:o.xa,xFactor:1,xOffset:0,xUnit:"rpm",yAddr:o.ya,yFactor:.01,yOffset:0,yUnit:"mg/curso"});
+  o=put1D(rpm,r=>10*(240+90*Math.min(1,(r-750)/1000)-(r>2750?(r-2750)/1750*60:0)));
+  defs.push({name:"Limitador de torque",cat:"Torque",addr:o.da,rows:1,cols:16,type:"u16be",factor:.1,offset:0,dec:1,unit:"Nm",xAddr:o.xa,xFactor:1,xOffset:0,xUnit:"rpm",yAddr:null,yFactor:1,yOffset:0,yUnit:""});
+  o=put1D([0,10,20,30,40,50,60,70,80,90,100,110],t=>10*(t<85?1350:1350-(t-85)*25));
+  defs.push({name:"Limite de pressão de turbo por temperatura",cat:"Turbo",addr:o.da,rows:1,cols:12,type:"u16be",factor:.1,offset:0,dec:0,unit:"hPa",xAddr:o.xa,xFactor:1,xOffset:0,xUnit:"°C",yAddr:null,yFactor:1,yOffset:0,yUnit:""});
+  w16(p,4800);defs.push({name:"Limitador de rotação",cat:"Limitadores",addr:p,rows:1,cols:1,type:"u16be",factor:1,offset:0,dec:0,unit:"rpm",xAddr:null,xFactor:1,xOffset:0,xUnit:"",yAddr:null,yFactor:1,yOffset:0,yUnit:""});p+=2;
+  let sum=0;for(let i=0;i<0xFFFE;i+=2)sum=(sum+((b[i]<<8)|b[i+1]))&0xFFFF;b[0xFFFE]=sum>>8;b[0xFFFF]=sum&255;
+  return{b,defs};
+}
+
+/* ---------- carregar ---------- */
+function loadBuffer(name,u8,defs){
+  S.name=name;S.orig=u8.slice();S.cur=u8.slice();S.undo=[];S.redo=[];S.found=[];S.rect=null;S.hexSel=null;S.wSel=null;
+  S.maps=(defs||[]).map(d=>({id:S.nextId++,...d}));S.sel=S.maps[0]?.id??null;
+  const L=u8.length;S.cs={alg:"sum16be",start:0,end:Math.max(0,L-3),store:Math.max(0,L-2),set:!!defs};
+  $("#wPos").max=String(Math.max(0,L-2));$("#wPos").value="0";$("#wStart").value=hex(0);
+  csToForm();rebuildMask();renderAll();
+}
+function loadDemo(){const d=makeDemo();loadBuffer("exemplo_edc_sim.bin",d.b,d.defs);
+  if(!fichaHasData())setFicha({cliente:"Cliente de exemplo",veiculo:"Picape 2.0 diesel 2016",motor:"2.0 TDI 180 cv",comb:"Diesel",ecu:"EDC-SIM (exemplo)",tool:"KESS3",metodo:"OBD",cvo:"180",tqo:"42,8",cvn:"",tqn:"",data:new Date().toISOString().slice(0,10)},false);
+  toast("Arquivo de exemplo carregado com 7 mapas identificados")}
+$("#bOpen").onclick=()=>$("#fBin").click();
+$("#fBin").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>16*1024*1024){toast("Arquivo maior que 16 MB. Use a leitura completa da flash em .bin.");return}
+  const buf=new Uint8Array(await f.arrayBuffer());loadBuffer(f.name,buf,null);e.target.value="";
+  const n=findMaps().length;toast(`${f.name} aberto (${(buf.length/1024).toFixed(0)} KB). ${n?`${n} possíveis mapas encontrados; veja em Procurar.`:"Nenhum mapa reconhecido automaticamente; use a Visão 2D."}`);
+  if(n){S.found=findMaps();renderFound()}}
+$("#bDemo").onclick=loadDemo;$("#bUndo").onclick=undo;$("#bRedo").onclick=redo;
+
+/* ---------- busca de mapas ---------- */
+function findMaps(){
+  if(!S.cur)return[];const out=[],b=S.cur,L=b.length,have=new Set(S.maps.map(m=>m.addr)),busy=(a0,a1)=>{if(!S.mask)return false;for(let a=a0;a<a1;a++)if(S.mask[a])return true;return false};
+  for(const t of["u16be","u16le"]){
+    const W=Math.floor(L/2),w=i=>rd(b,i*2,t);
+    const inc=(s,n)=>{for(let k=1;k<n;k++)if(w(s+k)<=w(s+k-1))return false;return w(s+n-1)-w(s)>=n-1};
+    for(let i=0;i<W-4;i++){
+      const nx=w(i),ny=w(i+1);
+      if(nx>=3&&nx<=32&&ny>=3&&ny<=32&&i+2+nx+ny+nx*ny<=W&&inc(i+2,nx)&&inc(i+2+nx,ny)){
+        const da=(i+2+nx+ny)*2;if(!have.has(da)&&!busy(i*2,da+nx*ny*2))out.push({name:`Mapa ${nx}×${ny} em ${hex(da)}`,cat:"Encontrado",addr:da,rows:ny,cols:nx,type:t,factor:1,offset:0,dec:0,unit:"",xAddr:(i+2)*2,xFactor:1,xOffset:0,xUnit:"",yAddr:(i+2+nx)*2,yFactor:1,yOffset:0,yUnit:""});
+        i+=1+nx+ny+nx*ny;continue}
+      const n=nx;
+      if(n>=4&&n<=32&&i+1+2*n<=W&&inc(i+1,n)){
+        const da=(i+1+n)*2;if(!have.has(da)&&!busy(i*2,da+n*2))out.push({name:`Curva ${n} pontos em ${hex(da)}`,cat:"Encontrado",addr:da,rows:1,cols:n,type:t,factor:1,offset:0,dec:0,unit:"",xAddr:(i+1)*2,xFactor:1,xOffset:0,xUnit:"",yAddr:null,yFactor:1,yOffset:0,yUnit:""});
+        i+=2*n;continue}
+      if(out.length>300)break;
+    }
+  }
+  return out}
+$("#bFind").onclick=()=>{if(!S.cur){toast("Abra um arquivo primeiro");return}S.found=findMaps();renderFound();
+  toast(S.found.length?`${S.found.length} possíveis mapas encontrados`:"Nenhum mapa novo encontrado. Procure na Visão 2D.")};
+function renderFound(){const el=$("#found");if(!S.found.length){el.hidden=true;el.innerHTML="";return}el.hidden=false;
+  el.innerHTML=`<div class="row" style="justify-content:space-between"><b style="font-size:13px">${S.found.length} encontrados</b><span class="row"><button data-fa="all">Adicionar todos</button><button data-fa="close">Fechar</button></span></div>`+
+  S.found.slice(0,60).map((f,i)=>`<div class="fi"><span title="${esc(f.name)}">${f.rows}×${f.cols} · ${hex(f.addr)} · ${f.type.endsWith("be")?"Mot":"Intel"}</span><button data-fi="${i}">Adicionar</button></div>`).join("")}
+$("#found").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.fa==="close"){S.found=[];renderFound();return}
+  if(b.dataset.fa==="all"){S.found.forEach(f=>S.maps.push({id:S.nextId++,...f}));toast(`${S.found.length} mapas adicionados`);S.sel=S.maps[S.maps.length-S.found.length]?.id;S.found=[];}
+  else{const f=S.found.splice(+b.dataset.fi,1)[0];const m={id:S.nextId++,...f};S.maps.push(m);S.sel=m.id;}
+  rebuildMask();renderFound();setView("map");renderAll()};
+
+/* ---------- máscara de mapas (hex/2D) ---------- */
+function rebuildMask(){if(!S.cur){S.mask=null;return}const k=new Uint8Array(S.cur.length);
+  for(const m of S.maps){const sz=TYPES[m.type].sz,ax=TYPES[axType(m.type)].sz;for(let a=m.addr;a<Math.min(k.length,mapEnd(m));a++)k[a]=1;
+    if(m.xAddr!=null)for(let a=m.xAddr;a<Math.min(k.length,m.xAddr+m.cols*ax);a++)k[a]=k[a]||2;
+    if(m.yAddr!=null)for(let a=m.yAddr;a<Math.min(k.length,m.yAddr+m.rows*ax);a++)k[a]=k[a]||2;}
+  S.mask=k}
+
+/* ---------- lista lateral ---------- */
+function renderList(){const ul=$("#mapList");if(!S.maps.length){ul.innerHTML=`<li class="hexinfo" style="padding:6px 2px">Nenhum mapa definido.</li>`;return}
+  ul.innerHTML=S.maps.map(m=>{const c=S.cur?changedCells(m):0;return`<li><button data-id="${m.id}" class="${m.id===S.sel?"on":""}"><span class="mn">${esc(m.name)}</span><span class="ma">${hex(m.addr)} · ${m.rows}×${m.cols}</span><span class="chip ${c?"chg":""}">${c?c+" alt.":esc(m.cat||"")}</span></button></li>`}).join("")}
+$("#mapList").onclick=e=>{const b=e.target.closest("button[data-id]");if(!b)return;S.sel=+b.dataset.id;S.rect=null;S.cursor={r:0,c:0};S.anchor={r:0,c:0};setView("map");renderList();renderMap()};
+$("#bNewMap").onclick=()=>newMapAt(S.hexSel??0,{rows:8,cols:8});
+function newMapAt(addr,o){if(!S.cur){toast("Abra um arquivo primeiro");return}
+  const m={id:S.nextId++,name:`Novo mapa em ${hex(addr)}`,cat:"Manual",addr,rows:o.rows||1,cols:o.cols||8,type:o.type||"u16be",factor:1,offset:0,dec:0,unit:"",xAddr:null,xFactor:1,xOffset:0,xUnit:"",yAddr:null,yFactor:1,yOffset:0,yUnit:""};
+  S.maps.push(m);S.sel=m.id;S.rect=null;rebuildMask();setView("map");renderAll();$("#props").hidden=false;fillProps();$("#pName").focus();$("#pName").select()}
+
+/* ---------- tabela do mapa ---------- */
+let tds=[];
+function renderMap(){const m=curMap();$("#mEmpty").hidden=!!(m&&S.cur);$("#mBody").hidden=!(m&&S.cur);if(!m||!S.cur)return;
+  $("#mName").textContent=m.name;
+  const c=changedCells(m);
+  $("#mMeta").textContent=`${hex(m.addr)} – ${hex(mapEnd(m)-1)} · ${m.rows}×${m.cols} · ${TYPES[m.type].label} · fator ${m.factor}${m.offset?` · offset ${m.offset}`:""}${m.unit?` · ${m.unit}`:""}${c?` · ${c} células alteradas`:""}`;
+  const xs=axisVals(m,"x"),ys=axisVals(m,"y"),xd=m.xAddr==null?0:decFor(m.xFactor),yd=m.yAddr==null?0:decFor(m.yFactor);
+  let lo=Infinity,hi=-Infinity;const O=[],C=[];
+  for(let r=0;r<m.rows;r++){O.push([]);C.push([]);for(let k=0;k<m.cols;k++){const o=val(m,S.orig,r,k),v=val(m,S.cur,r,k);O[r].push(o);C[r].push(v);lo=Math.min(lo,o,v);hi=Math.max(hi,o,v)}}
+  const span=hi-lo||1;
+  let h=`<table class="grid"><thead><tr><th class="corner">${esc(m.yUnit||"")}${m.yUnit||m.xUnit?" \\ ":""}${esc(m.xUnit||"")}</th>`;
+  for(let k=0;k<m.cols;k++)h+=`<th>${m.xAddr==null?k:fmt(xs[k],xd)}</th>`;
+  h+="</tr></thead><tbody>";
+  for(let r=0;r<m.rows;r++){h+=`<tr><th>${m.yAddr==null?r:fmt(ys[r],yd)}</th>`;
+    for(let k=0;k<m.cols;k++){const v=C[r][k],o=O[r][k],t=(v-lo)/span,hue=Math.round(235-t*235),ch=rd(S.cur,cellAddr(m,r,k),m.type)!==rd(S.orig,cellAddr(m,r,k),m.type);
+      const txt=S.showDiff?(o===0?(v===0?"0,0%":"—"):((v/o-1)*100).toFixed(1).replace(".",",")+"%"):fmt(v,m.dec).replace(".",",");
+      h+=`<td data-r="${r}" data-c="${k}" class="${ch?"chg":""}" style="background:hsl(${hue} var(--heatS) var(--heatL))"${ch?` title="Original: ${fmt(o,m.dec)}"`:""}>${txt}</td>`}
+    h+="</tr>"}
+  h+="</tbody></table>";$("#gridWrap").innerHTML=h;tds=[...$("#gridWrap").querySelectorAll("td")];
+  updateSel();drawChart(m,O,C,xs,xd);if(!$("#props").hidden)fillProps()}
+function normRect(){const R=S.rect;if(!R)return null;return{r0:Math.min(R.r0,R.r1),r1:Math.max(R.r0,R.r1),c0:Math.min(R.c0,R.c1),c1:Math.max(R.c0,R.c1)}}
+function selCells(m){const R=normRect()||{r0:0,r1:m.rows-1,c0:0,c1:m.cols-1};const out=[];for(let r=R.r0;r<=Math.min(R.r1,m.rows-1);r++)for(let c=R.c0;c<=Math.min(R.c1,m.cols-1);c++)out.push([r,c]);return out}
+function updateSel(){const m=curMap();if(!m)return;const R=normRect();
+  for(const td of tds){const r=+td.dataset.r,c=+td.dataset.c;td.classList.toggle("sel",!!R&&r>=R.r0&&r<=R.r1&&c>=R.c0&&c<=R.c1);td.classList.toggle("cur",r===S.cursor.r&&c===S.cursor.c&&document.activeElement===$("#gridWrap"))}
+  const cells=selCells(m),vals=cells.map(([r,c])=>val(m,S.cur,r,c));const avg=vals.reduce((a,b)=>a+b,0)/vals.length;
+  const o=cells.map(([r,c])=>val(m,S.orig,r,c)).reduce((a,b)=>a+b,0)/vals.length;
+  $("#selInfo").textContent=`${R?"Seleção":"Mapa inteiro"}: ${cells.length} célula${cells.length>1?"s":""} · média ${fmt(avg,m.dec)} · mín ${fmt(Math.min(...vals),m.dec)} · máx ${fmt(Math.max(...vals),m.dec)}${o?` · variação média ${((avg/o-1)*100).toFixed(1)}%`:""}`}
+let dragging=false;
+function cellFromEvent(e){const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.closest?el.closest("#gridWrap td[data-r]"):null}
+$("#gridWrap").addEventListener("pointerdown",e=>{const td=e.target.closest("td[data-r]");if(!td)return;const r=+td.dataset.r,c=+td.dataset.c;
+  if(e.shiftKey&&S.rect){S.rect={r0:S.anchor.r,c0:S.anchor.c,r1:r,c1:c}}else{S.anchor={r,c};S.rect={r0:r,c0:c,r1:r,c1:c}}
+  S.cursor={r,c};dragging=e.pointerType!=="touch";$("#gridWrap").focus({preventScroll:true});updateSel();if(dragging)e.preventDefault()});
+window.addEventListener("pointermove",e=>{if(!dragging)return;const td=cellFromEvent(e);if(!td)return;const r=+td.dataset.r,c=+td.dataset.c;if(S.rect.r1===r&&S.rect.c1===c)return;S.rect={r0:S.anchor.r,c0:S.anchor.c,r1:r,c1:c};S.cursor={r,c};updateSel()});
+window.addEventListener("pointerup",()=>dragging=false);
+$("#gridWrap").addEventListener("focus",updateSel);$("#gridWrap").addEventListener("blur",updateSel);
+$("#gridWrap").addEventListener("keydown",e=>{const m=curMap();if(!m)return;let{r,c}=S.cursor;const k=e.key;
+  const mv={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[k];
+  if(mv){e.preventDefault();r=Math.max(0,Math.min(m.rows-1,r+mv[0]));c=Math.max(0,Math.min(m.cols-1,c+mv[1]));
+    if(e.shiftKey)S.rect={r0:S.anchor.r,c0:S.anchor.c,r1:r,c1:c};else{S.anchor={r,c};S.rect={r0:r,c0:c,r1:r,c1:c}}S.cursor={r,c};updateSel();
+    const td=tds[r*m.cols+c];td&&td.scrollIntoView({block:"nearest",inline:"nearest"});return}
+  if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==="a"){e.preventDefault();S.rect={r0:0,c0:0,r1:m.rows-1,c1:m.cols-1};updateSel();return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(k==="+"||k==="="){e.preventDefault();applyOp("stepUp");return}
+  if(k==="-"){e.preventDefault();applyOp("stepDn");return}
+  if(k==="Escape"){S.rect=null;updateSel();return}
+  if(/^[0-9.,]$/.test(k)){e.preventDefault();$("#tVal").value=k;$("#tVal").focus()}});
+$("#tVal").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();applyOp("set");$("#gridWrap").focus({preventScroll:true})}});
+$("#cDiff").onchange=e=>{S.showDiff=e.target.checked;renderMap()};
+document.querySelector(".tools").addEventListener("click",e=>{const b=e.target.closest("button[data-op]");if(b)applyOp(b.dataset.op)});
+
+function applyOp(op){const m=curMap();if(!m||!S.cur)return;const patch=[],cells=selCells(m);
+  const get=(r,c)=>val(m,S.cur,r,c),set=(r,c,v)=>wr(cellAddr(m,r,c),m.type,(v-m.offset)/m.factor,patch);
+  const P=num($("#tPct").value),ST=num($("#tStep").value);
+  switch(op){
+    case"set":{const v=num($("#tVal").value);if(!Number.isFinite(v)){toast("Digite um valor no campo Valor");return}cells.forEach(([r,c])=>set(r,c,v));break}
+    case"pctUp":case"pctDn":{if(!Number.isFinite(P)){toast("Digite a porcentagem");return}const f=1+(op==="pctUp"?P:-P)/100;cells.forEach(([r,c])=>set(r,c,get(r,c)*f));break}
+    case"stepUp":case"stepDn":{if(!Number.isFinite(ST)){toast("Digite o passo");return}const d=op==="stepUp"?ST:-ST;
+      cells.forEach(([r,c])=>{const before=rd(S.cur,cellAddr(m,r,c),m.type);set(r,c,get(r,c)+d);
+        if(rd(S.cur,cellAddr(m,r,c),m.type)===before)wr(cellAddr(m,r,c),m.type,before+(d>0?1:-1),patch)});break}
+    case"interpH":case"interpV":{const R=normRect()||{r0:0,r1:m.rows-1,c0:0,c1:m.cols-1};
+      if(op==="interpH"){if(R.c1-R.c0<2){toast("Selecione ao menos 3 colunas");return}for(let r=R.r0;r<=R.r1;r++){const a=get(r,R.c0),b=get(r,R.c1);for(let c=R.c0+1;c<R.c1;c++)set(r,c,a+(b-a)*(c-R.c0)/(R.c1-R.c0))}}
+      else{if(R.r1-R.r0<2){toast("Selecione ao menos 3 linhas");return}for(let c=R.c0;c<=R.c1;c++){const a=get(R.r0,c),b=get(R.r1,c);for(let r=R.r0+1;r<R.r1;r++)set(r,c,a+(b-a)*(r-R.r0)/(R.r1-R.r0))}}break}
+    case"smooth":{const snap=[];for(let r=0;r<m.rows;r++){snap.push([]);for(let c=0;c<m.cols;c++)snap[r].push(get(r,c))}
+      cells.forEach(([r,c])=>{let s=0,n=0;for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const rr=r+dr,cc=c+dc;if(rr>=0&&rr<m.rows&&cc>=0&&cc<m.cols){const w=dr===0&&dc===0?2:1;s+=snap[rr][cc]*w;n+=w}}set(r,c,s/n)});break}
+    case"restore":{const sz=TYPES[m.type].sz;cells.forEach(([r,c])=>{const a=cellAddr(m,r,c);for(let k=0;k<sz;k++)if(S.cur[a+k]!==S.orig[a+k]){patch.push([a+k,S.cur[a+k],S.orig[a+k]]);S.cur[a+k]=S.orig[a+k]}});break}
+  }
+  if(!patch.length){toast("Nenhum valor mudou");return}commit(patch)}
+
+/* ---------- gráfico das linhas ---------- */
+function cssv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+function drawChart(m,O,C,xs,xd){const cv=$("#mChart"),dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W)return;
+  cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext("2d");g.scale(dpr,dpr);g.clearRect(0,0,W,H);
+  const fg=cssv("--fg"),mu=cssv("--muted"),ln=cssv("--line");g.font=`11px ${cssv("--f-mono")}`;
+  let lo=Infinity,hi=-Infinity;C.flat().concat(O.flat()).forEach(v=>{lo=Math.min(lo,v);hi=Math.max(hi,v)});if(hi===lo){hi+=1;lo-=1}
+  const pad=(hi-lo)*.06;lo-=pad;hi+=pad;const L=56,R=12,T=10,B=24,pw=W-L-R,ph=H-T-B;
+  const X=i=>L+(m.cols===1?pw/2:pw*i/(m.cols-1)),Y=v=>T+ph*(1-(v-lo)/(hi-lo));
+  g.strokeStyle=ln;g.fillStyle=mu;g.lineWidth=1;g.textAlign="right";g.textBaseline="middle";
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();g.fillText(fmt(v,m.dec),L-6,y)}
+  g.textAlign="center";g.textBaseline="top";const every=Math.ceil(m.cols/Math.max(1,Math.floor(pw/48)));
+  for(let i=0;i<m.cols;i+=every)g.fillText(m.xAddr==null?String(i):fmt(xs[i],xd),X(i),H-B+6);
+  for(let r=0;r<m.rows;r++){const hue=m.rows===1?195:Math.round(220-r/(m.rows-1)*220),col=`hsl(${hue} 70% 50%)`;
+    const changed=C[r].some((v,i)=>v!==O[r][i]);
+    if(changed){g.setLineDash([4,4]);g.strokeStyle=mu;g.lineWidth=1.2;g.beginPath();O[r].forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.stroke();g.setLineDash([])}
+    g.strokeStyle=col;g.lineWidth=changed?2.2:1.4;g.beginPath();C[r].forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.stroke();
+    if(m.cols===1){g.fillStyle=col;g.beginPath();g.arc(X(0),Y(C[r][0]),4,0,7);g.fill()}}
+  g.fillStyle=fg;g.textAlign="left";g.textBaseline="top";if(m.unit)g.fillText(m.unit,4,T)}
+
+/* ---------- propriedades ---------- */
+$("#pType").innerHTML=Object.entries(TYPES).map(([k,t])=>`<option value="${k}">${t.label}</option>`).join("");
+$("#bProps").onclick=()=>{const p=$("#props");p.hidden=!p.hidden;if(!p.hidden)fillProps()};
+function fillProps(){const m=curMap();if(!m)return;const s=(id,v)=>{$(id).value=v??""};
+  s("#pName",m.name);s("#pAddr",hex(m.addr));s("#pRows",m.rows);s("#pCols",m.cols);s("#pType",m.type);s("#pFactor",m.factor);s("#pOffset",m.offset);s("#pDec",m.dec);s("#pUnit",m.unit);
+  s("#pXAddr",m.xAddr==null?"":hex(m.xAddr));s("#pXFactor",m.xFactor);s("#pXOffset",m.xOffset);s("#pXUnit",m.xUnit);
+  s("#pYAddr",m.yAddr==null?"":hex(m.yAddr));s("#pYFactor",m.yFactor);s("#pYOffset",m.yOffset);s("#pYUnit",m.yUnit);
+  const d=$("#bDelMap");d.textContent="Excluir mapa";d.dataset.arm=""}
+$("#props").onsubmit=e=>{e.preventDefault();const m=curMap();if(!m)return;
+  const a=parseHex($("#pAddr").value),xa=parseHex($("#pXAddr").value),ya=parseHex($("#pYAddr").value),rows=parseInt($("#pRows").value),cols=parseInt($("#pCols").value);
+  const nums=["#pFactor","#pOffset","#pXFactor","#pXOffset","#pYFactor","#pYOffset"].map(i=>num($(i).value));
+  if(a==null||Number.isNaN(a)||Number.isNaN(xa)||Number.isNaN(ya)){toast("Endereço inválido. Use hexadecimal, ex.: 0x8000");return}
+  if(!(rows>=1&&rows<=64&&cols>=1&&cols<=64)){toast("Linhas e colunas vão de 1 a 64");return}
+  if(nums.some(v=>!Number.isFinite(v))||nums[0]===0){toast("Fatores e offsets precisam ser números (fator diferente de zero)");return}
+  const t=$("#pType").value;if(a+rows*cols*TYPES[t].sz>S.cur.length){toast("O mapa passaria do fim do arquivo");return}
+  Object.assign(m,{name:$("#pName").value.trim()||m.name,addr:a,rows,cols,type:t,factor:nums[0],offset:nums[1],dec:Math.max(0,Math.min(5,parseInt($("#pDec").value)||0)),unit:$("#pUnit").value.trim(),
+    xAddr:xa,xFactor:nums[2],xOffset:nums[3],xUnit:$("#pXUnit").value.trim(),yAddr:ya,yFactor:nums[4],yOffset:nums[5],yUnit:$("#pYUnit").value.trim(),cat:m.cat==="Encontrado"?"Identificado":m.cat});
+  S.rect=null;S.cursor={r:0,c:0};rebuildMask();renderAll();toast("Mapa atualizado")};
+$("#bDelMap").onclick=e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm="1";b.textContent="Clique de novo para excluir";return}
+  S.maps=S.maps.filter(m=>m.id!==S.sel);S.sel=S.maps[0]?.id??null;$("#props").hidden=true;rebuildMask();renderAll();toast("Mapa excluído (os dados do arquivo não mudam)")};
+
+/* ---------- hex ---------- */
+const ROWH=20;
+function renderHex(){const w=$("#hexWrap");if(!S.cur){$("#hexRows").innerHTML="";return}const rows=Math.ceil(S.cur.length/16);$("#hexSpacer").style.height=rows*ROWH+"px";
+  const first=Math.max(0,Math.floor(w.scrollTop/ROWH)-4),cnt=Math.ceil(w.clientHeight/ROWH)+8;let h="";
+  for(let r=first;r<Math.min(rows,first+cnt);r++){const base=r*16;let bs="",as="";
+    for(let i=0;i<16;i++){const a=base+i;if(a>=S.cur.length){bs+="   ";continue}const v=S.cur[a];const k=S.mask?S.mask[a]:0;
+      const cls=(v!==S.orig[a]?"d ":"")+(k===1?"m ":k===2?"x ":"")+(a===S.hexSel?"s":"");
+      bs+=`<span data-a="${a}"${cls?` class="${cls.trim()}"`:""}>${v.toString(16).toUpperCase().padStart(2,"0")}</span>${i===7?"  ":" "}`;
+      as+=v>=32&&v<127?esc(String.fromCharCode(v)):"·"}
+    h+=`<div class="hr"><span class="ha">${hex(base)}</span><span class="hb">${bs}</span><span class="hc">${as}</span></div>`}
+  const rowsEl=$("#hexRows");rowsEl.style.transform=`translateY(${first*ROWH}px)`;rowsEl.innerHTML=h;hexInfo()}
+function hexInfo(){const a=S.hexSel;if(a==null||!S.cur){$("#hInfo").textContent="Clique em um byte.";return}
+  $("#hInfo").textContent=`${hex(a)} · 8 bit: ${S.cur[a]} · 16 bit Mot: ${rd(S.cur,a,"u16be")} · 16 bit Intel: ${rd(S.cur,a,"u16le")}${S.cur[a]!==S.orig[a]?` · original ${S.orig[a].toString(16).toUpperCase().padStart(2,"0")}`:""}`}
+$("#hexWrap").addEventListener("scroll",()=>requestAnimationFrame(renderHex));
+$("#hexRows").addEventListener("click",e=>{const s=e.target.closest("span[data-a]");if(!s)return;S.hexSel=+s.dataset.a;$("#hNew").value=S.cur[S.hexSel].toString(16).toUpperCase().padStart(2,"0");renderHex()});
+function hexGo(a){if(!S.cur)return;a=Math.max(0,Math.min(S.cur.length-1,a));S.hexSel=a;setView("hex");const w=$("#hexWrap");w.scrollTop=Math.max(0,Math.floor(a/16)*ROWH-w.clientHeight/3);renderHex()}
+$("#bGo").onclick=()=>{const a=parseHex($("#hGo").value);if(a==null||Number.isNaN(a)){toast("Endereço inválido");return}hexGo(a)};
+$("#hGo").addEventListener("keydown",e=>{if(e.key==="Enter")$("#bGo").click()});
+$("#bHexW").onclick=()=>{if(S.hexSel==null){toast("Clique em um byte primeiro");return}const v=parseHex($("#hNew").value);if(v==null||Number.isNaN(v)||v>255){toast("Valor de 00 a FF");return}
+  const p=[];if(S.cur[S.hexSel]!==v){p.push([S.hexSel,S.cur[S.hexSel],v]);S.cur[S.hexSel]=v}commit(p)};
+$("#bHexMap").onclick=()=>{if(S.hexSel==null){toast("Clique em um byte primeiro");return}newMapAt(S.hexSel&~1,{rows:8,cols:8})};
+
+/* ---------- visão 2D ---------- */
+function waveParams(){const L=S.cur?S.cur.length:0;let span=+$("#wSpan").value||L;span=Math.min(span,L);let st=parseHex($("#wStart").value);if(st==null||Number.isNaN(st))st=0;
+  st=Math.max(0,Math.min(L-span,st))&~1;return{st,span,t:$("#wType").value}}
+function drawWave(){const cv=$("#wave");if(!S.cur||!cv.clientWidth)return;const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
+  const g=cv.getContext("2d");g.scale(dpr,dpr);const{st,span,t}=waveParams(),sz=TYPES[t].sz;
+  let lo=Infinity,hi=-Infinity;const mins=new Float64Array(W),maxs=new Float64Array(W);
+  for(let x=0;x<W;x++){let a0=st+Math.floor(span*x/W),a1=Math.max(a0+sz,st+Math.floor(span*(x+1)/W));a0-=a0%sz;let mn=Infinity,mx=-Infinity;const stp=Math.max(sz,Math.floor((a1-a0)/64/sz)*sz);
+    for(let a=a0;a<a1&&a+sz<=S.cur.length;a+=stp){const v=rd(S.cur,a,t);if(v<mn)mn=v;if(v>mx)mx=v}mins[x]=mn;maxs[x]=mx;if(mn<lo)lo=mn;if(mx>hi)hi=mx}
+  if(hi===lo)hi=lo+1;const Y=v=>6+(H-12)*(1-(v-lo)/(hi-lo));
+  g.fillStyle=cssv("--accent-soft");for(const m of S.maps){const a=m.addr,b=mapEnd(m);if(b<st||a>st+span)continue;const x0=(a-st)/span*W,x1=(b-st)/span*W;g.fillRect(x0,0,Math.max(1,x1-x0),H)}
+  g.fillStyle=cssv("--chg");const dstep=Math.max(1,Math.floor(span/W/4));for(let a=st;a<st+span;a+=dstep){let d=false;for(let k=0;k<dstep;k++)if(S.cur[a+k]!==S.orig[a+k]){d=true;break}if(d)g.fillRect((a-st)/span*W,0,Math.max(1,dstep/span*W),5)}
+  if(S.wSel){const a=Math.min(S.wSel.a,S.wSel.b),b=Math.max(S.wSel.a,S.wSel.b);g.fillStyle=cssv("--sel");g.fillRect((a-st)/span*W,0,Math.max(2,(b-a)/span*W),H)}
+  g.strokeStyle=cssv("--fg");g.lineWidth=1;g.beginPath();for(let x=0;x<W;x++){if(!Number.isFinite(mins[x]))continue;const y0=Y(maxs[x]),y1=Y(mins[x]);if(span/W<=sz*1.01){x?g.lineTo(x+.5,y0):g.moveTo(x+.5,y0)}else{g.moveTo(x+.5,y0);g.lineTo(x+.5,Math.max(y1,y0+1))}}g.stroke();
+  $("#wPos").step=String(sz);}
+function waveAddr(e){const cv=$("#wave"),r=cv.getBoundingClientRect(),{st,span,t}=waveParams(),sz=TYPES[t].sz;let a=st+Math.floor((e.clientX-r.left)/r.width*span);a-=a%sz;return Math.max(0,Math.min(S.cur.length-sz,a))}
+let wDown=null;
+$("#wave").addEventListener("pointerdown",e=>{if(!S.cur)return;wDown=waveAddr(e);S.wSel=null;$("#wave").setPointerCapture(e.pointerId)});
+$("#wave").addEventListener("pointermove",e=>{if(!S.cur)return;const a=waveAddr(e),t=$("#wType").value;
+  $("#wInfo").textContent=`${hex(a)} · valor ${rd(S.cur,a,t)}${S.mask&&S.mask[a]===1?" · dentro de mapa definido":""}`;
+  if(wDown!=null&&Math.abs(a-wDown)>0){S.wSel={a:wDown,b:a};drawWave()}});
+$("#wave").addEventListener("pointerup",e=>{if(!S.cur||wDown==null)return;const a=waveAddr(e),t=$("#wType").value,sz=TYPES[t].sz;
+  if(Math.abs(a-wDown)<sz*2){S.wSel=null;wDown=null;hexGo(a);return}
+  S.wSel={a:Math.min(wDown,a),b:Math.max(wDown,a)+sz};wDown=null;const n=(S.wSel.b-S.wSel.a)/sz;$("#wSel").hidden=false;$("#wSelTxt").textContent=`Seleção ${hex(S.wSel.a)} – ${hex(S.wSel.b-1)} · ${n} valores`;drawWave()});
+$("#bWaveMap").onclick=()=>{if(!S.wSel)return;const t=$("#wType").value,sz=TYPES[t].sz,n=Math.floor((S.wSel.b-S.wSel.a)/sz),cols=Math.max(1,Math.min(64,parseInt($("#wCols").value)||16));
+  const rows=Math.max(1,Math.min(64,Math.floor(n/cols)));newMapAt(S.wSel.a,{rows,cols,type:t});S.wSel=null;$("#wSel").hidden=true};
+function waveSync(){const{st}=waveParams();$("#wPos").value=String(st);drawWave()}
+$("#wPos").oninput=e=>{$("#wStart").value=hex(+e.target.value);drawWave()};
+$("#wStart").onchange=waveSync;$("#wType").onchange=waveSync;$("#wSpan").onchange=waveSync;
+$("#wPrev").onclick=()=>{const{st,span}=waveParams();$("#wStart").value=hex(Math.max(0,st-span));waveSync()};
+$("#wNext").onclick=()=>{const{st,span}=waveParams();$("#wStart").value=hex(st+span);waveSync()};
+
+/* ---------- diferenças ---------- */
+function diffRanges(){const out=[];if(!S.cur)return out;const L=S.cur.length;let i=0;
+  while(i<L){if(S.cur[i]!==S.orig[i]){let j=i;while(j<L&&(S.cur[j]!==S.orig[j]||(j+2<L&&S.cur[j+1]!==S.orig[j+1])))j++;if(j===i)j=i+1;out.push([i,j]);i=j}else i++}return out}
+function renderDiff(){const R=diffRanges();let bytes=0;if(S.cur)for(let i=0;i<S.cur.length;i++)if(S.cur[i]!==S.orig[i])bytes++;
+  const touched=S.maps.filter(m=>changedCells(m)>0);
+  $("#diffStats").innerHTML=`<div class="stat"><div class="n">${bytes}</div><div class="l">bytes alterados</div></div><div class="stat"><div class="n">${R.length}</div><div class="l">trechos</div></div><div class="stat"><div class="n">${touched.length}</div><div class="l">mapas alterados</div></div>`;
+  if(!R.length){$("#diffTable").innerHTML=`<tr><td style="color:var(--muted);padding:18px">Nenhuma alteração em relação ao arquivo original.</td></tr>`;return}
+  const owner=a=>S.maps.find(m=>a>=m.addr&&a<mapEnd(m));const hx=(buf,a,b)=>Array.from(buf.slice(a,Math.min(b,a+16)),v=>v.toString(16).toUpperCase().padStart(2,"0")).join(" ")+(b-a>16?" …":"");
+  $("#diffTable").innerHTML=`<thead><tr><th>Endereço</th><th>Bytes</th><th>Original</th><th>Modificado</th><th>Mapa</th></tr></thead><tbody>`+
+    R.slice(0,500).map(([a,b])=>{const m=owner(a);return`<tr><td class="mono"><button data-go="${a}" style="padding:2px 6px">${hex(a)}</button></td><td class="mono">${b-a}</td><td class="mono">${hx(S.orig,a,b)}</td><td class="mono">${hx(S.cur,a,b)}</td><td>${m?`<button data-map="${m.id}" style="padding:2px 6px">${esc(m.name)}</button>`:"—"}</td></tr>`}).join("")+"</tbody>"}
+$("#diffTable").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.go)hexGo(+b.dataset.go);if(b.dataset.map){S.sel=+b.dataset.map;S.rect=null;setView("map");renderAll()}};
+
+/* ---------- checksum ---------- */
+const CSZ={sum8:1,sum16be:2,sum16le:2,sum32be:4,crc32be:4};
+let CRCT=null;function crc32(u8){if(!CRCT){CRCT=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CRCT[n]=c>>>0}}
+  let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=CRCT[(c^u8[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function csCompute(buf){const{alg,start,end,store}=S.cs,sz=CSZ[alg],b=buf||S.cur;const inStore=i=>i>=store&&i<store+sz;const e=Math.min(end,b.length-1);
+  if(alg==="crc32be"){const parts=[];for(let i=start;i<=e;i++)if(!inStore(i))parts.push(b[i]);return crc32(Uint8Array.from(parts))}
+  let s=0;if(alg==="sum8"){for(let i=start;i<=e;i++)if(!inStore(i))s=(s+b[i])&255;return s}
+  if(alg==="sum32be"){for(let i=start;i+3<=e;i+=4){if(inStore(i))continue;s=(s+((b[i]<<24)>>>0)+(b[i+1]<<16)+(b[i+2]<<8)+b[i+3])>>>0}return s>>>0}
+  const be=alg==="sum16be";for(let i=start;i+1<=e;i+=2){if(inStore(i))continue;s=(s+(be?(b[i]<<8)|b[i+1]:b[i]|(b[i+1]<<8)))&0xFFFF}return s}
+function csStored(){const{alg,store}=S.cs,sz=CSZ[alg],b=S.cur;if(store+sz>b.length)return null;let v=0;
+  if(alg==="sum16le")return b[store]|(b[store+1]<<8);for(let k=0;k<sz;k++)v=v*256+b[store+k];return v>>>0}
+function csBytes(v){const{alg}=S.cs,sz=CSZ[alg];if(alg==="sum16le")return[v&255,(v>>8)&255];const out=[];for(let k=sz-1;k>=0;k--)out.push(Math.floor(v/2**(8*k))&255);return out}
+function csToForm(){$("#csAlg").value=S.cs.alg;$("#csStart").value=hex(S.cs.start);$("#csEnd").value=hex(S.cs.end);$("#csStore").value=hex(S.cs.store)}
+function csFromForm(){const a=parseHex($("#csStart").value),b=parseHex($("#csEnd").value),s=parseHex($("#csStore").value);
+  if([a,b,s].some(v=>v==null||Number.isNaN(v))||b<a||!S.cur||b>=S.cur.length||s+CSZ[$("#csAlg").value]>S.cur.length){toast("Confira a faixa e o endereço do checksum");return false}
+  Object.assign(S.cs,{alg:$("#csAlg").value,start:a,end:b,store:s,set:true});return true}
+function csStatus(){if(!S.cur||!S.cs.set)return null;const st=csStored();return st===csCompute()}
+function renderCs(){const el=$("#csResult");if(!S.cur){el.innerHTML="";return}if(!S.cs.set){el.innerHTML=`<p class="note full">Informe o algoritmo, a faixa e o endereço do checksum desta central e clique em Calcular.</p>`;return}
+  const w=CSZ[S.cs.alg]*2,c=csCompute(),s=csStored(),orig=csCompute(S.orig),ok=c===s;
+  el.innerHTML=`<div><div class="hexinfo">Calculado agora</div><div class="stat"><div class="n" style="font-family:var(--f-mono);font-size:24px">${hex(c,w)}</div></div></div>
+  <div><div class="hexinfo">Gravado no arquivo</div><div class="stat"><div class="n" style="font-family:var(--f-mono);font-size:24px">${s==null?"—":hex(s,w)}</div></div></div>
+  <div><div class="hexinfo">Situação</div><div style="margin-top:6px"><span class="pill ${ok?"ok":"bad"}">${ok?"Checksum correto":"Checksum diferente"}</span></div></div>
+  <p class="note full">No arquivo original o cálculo dá ${hex(orig,w)}${orig===csStoredOrig()?", igual ao gravado: a configuração parece certa para esta central.":", diferente do gravado: o algoritmo ou a faixa provavelmente não são os desta central."}</p>`}
+function csStoredOrig(){const keep=S.cur;S.cur=S.orig;const v=csStored();S.cur=keep;return v}
+$("#bCsCalc").onclick=()=>{if(csFromForm())refresh()};
+$("#bCsFix").onclick=()=>{if(!csFromForm())return;const v=csCompute(),bytes=csBytes(v),p=[];bytes.forEach((b,i)=>{const a=S.cs.store+i;if(S.cur[a]!==b){p.push([a,S.cur[a],b]);S.cur[a]=b}});
+  if(!p.length){toast("O checksum já está correto");renderCs();return}commit(p);toast(`Checksum corrigido para ${hex(v,bytes.length*2)}`)};
+
+/* ---------- ficha ---------- */
+const FICHA=["cliente","telefone","placa","veiculo","motor","comb","ecu","hw","sw","tool","metodo","km","cvo","tqo","cvn","tqn","valor","data","obs"];
+const FLABEL={cliente:"Cliente",telefone:"Telefone",placa:"Placa",veiculo:"Veículo",motor:"Motor",comb:"Combustível",ecu:"Central",hw:"Hardware",sw:"Software",tool:"Ferramenta",metodo:"Método",km:"Km",cvo:"Potência original (cv)",tqo:"Torque original (kgfm)",cvn:"Potência após (cv)",tqn:"Torque após (kgfm)",valor:"Valor (R$)",data:"Data",obs:"Observações"};
+function getFicha(){const o={};FICHA.forEach(k=>o[k]=$("#fi_"+k).value.trim());return o}
+function setFicha(o,save=true){FICHA.forEach(k=>{$("#fi_"+k).value=o?.[k]??""});renderSideFicha();if(save)saveFicha()}
+function fichaHasData(){return FICHA.some(k=>$("#fi_"+k).value.trim())}
+function saveFicha(){try{localStorage.setItem("remapstudio.ficha",JSON.stringify(getFicha()))}catch(e){}}
+function renderSideFicha(){const f=getFicha();const rows=[["Cliente",f.cliente],["Placa",f.placa.toUpperCase()],["Veículo",f.veiculo],["Central",f.ecu],["Potência",f.cvo?`${f.cvo} cv${f.cvn?` → ${f.cvn} cv`:""}`:""],["Torque",f.tqo?`${f.tqo} kgfm${f.tqn?` → ${f.tqn} kgfm`:""}`:""]].filter(r=>r[1]);
+  $("#sideFicha").innerHTML=rows.length?rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join(""):`<dt></dt><dd style="color:var(--muted);font-weight:400">Preencha a aba Ficha do serviço.</dd>`}
+$("#fichaForm").addEventListener("input",()=>{renderSideFicha();saveFicha()});
+$("#fichaForm").addEventListener("change",()=>{renderSideFicha();saveFicha()});
+try{const f=JSON.parse(localStorage.getItem("remapstudio.ficha")||"null");if(f)setFicha(f,false)}catch(e){}
+
+function reportText(){const f=getFicha(),L=[];L.push("RELATÓRIO DE REMAPEAMENTO","=========================","");
+  FICHA.forEach(k=>{if(f[k])L.push(`${FLABEL[k]}: ${k==="placa"?f[k].toUpperCase():f[k]}`)});
+  L.push("",`Arquivo: ${S.name||"-"} (${S.cur?S.cur.length:0} bytes)`);
+  let bytes=0;if(S.cur)for(let i=0;i<S.cur.length;i++)if(S.cur[i]!==S.orig[i])bytes++;L.push(`Bytes alterados: ${bytes}`);
+  const cs=csStatus();L.push(`Checksum: ${cs==null?"não verificado nesta ferramenta":cs?"correto":"DIFERENTE — corrigir antes de gravar"}`,"","MAPAS ALTERADOS","---------------");
+  const ch=S.maps.filter(m=>changedCells(m));if(!ch.length)L.push("Nenhum.");
+  ch.forEach(m=>{let so=0,sc=0,mx=-Infinity,mn=Infinity;for(let r=0;r<m.rows;r++)for(let c=0;c<m.cols;c++){const o=val(m,S.orig,r,c),v=val(m,S.cur,r,c);so+=o;sc+=v;if(o){const p=(v/o-1)*100;mx=Math.max(mx,p);mn=Math.min(mn,p)}}
+    L.push(`- ${m.name} (${hex(m.addr)}, ${m.rows}x${m.cols}): ${changedCells(m)} células, variação média ${so?((sc/so-1)*100).toFixed(1):"-"}%, de ${fmt(mn,1)}% a ${fmt(mx,1)}%`)});
+  L.push("",`Gerado em ${new Date().toLocaleString("pt-BR")} pelo Remap Studio.`);return L.join("\r\n")}
+$("#bReport").onclick=()=>{const f=getFicha();saveAs(`relatorio_${(f.placa||"servico").toUpperCase().replace(/[^A-Z0-9]/g,"")}.txt`,reportText())};
+
+/* ---------- salvar ---------- */
+function zipStore(name,data){const nb=new TextEncoder().encode(name),crc=crc32(data),lh=30+nb.length,cd=46+nb.length,out=new Uint8Array(lh+data.length+cd+22),dv=new DataView(out.buffer);
+  const d=new Date(),dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate(),tm=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1);
+  dv.setUint32(0,0x04034b50,true);dv.setUint16(4,20,true);dv.setUint16(6,0x0800,true);dv.setUint16(8,0,true);dv.setUint16(10,tm,true);dv.setUint16(12,dt,true);dv.setUint32(14,crc,true);dv.setUint32(18,data.length,true);dv.setUint32(22,data.length,true);dv.setUint16(26,nb.length,true);dv.setUint16(28,0,true);out.set(nb,30);out.set(data,lh);
+  const c=lh+data.length;dv.setUint32(c,0x02014b50,true);dv.setUint16(c+4,20,true);dv.setUint16(c+6,20,true);dv.setUint16(c+8,0x0800,true);dv.setUint16(c+10,0,true);dv.setUint16(c+12,tm,true);dv.setUint16(c+14,dt,true);dv.setUint32(c+16,crc,true);dv.setUint32(c+20,data.length,true);dv.setUint32(c+24,data.length,true);dv.setUint16(c+28,nb.length,true);out.set(nb,c+46);
+  const e=c+cd;dv.setUint32(e,0x06054b50,true);dv.setUint16(e+8,1,true);dv.setUint16(e+10,1,true);dv.setUint32(e+12,cd,true);dv.setUint32(e+16,c,true);return out}
+const dlP=(window.claude&&window.claude.use)?window.claude.use("downloads").catch(()=>null):Promise.resolve(null);
+async function saveAs(filename,data){const dl=await dlP;
+  if(dl){try{await dl.save({filename,data:new Blob([data])});toast(`${filename} salvo`)}catch(e){const c=e&&e.code;toast(c==="declined"?"Download cancelado":c==="rate_limited"?"Aguarde um instante e tente de novo":c==="host_unavailable"?"Este app não salva arquivos. Abra no navegador do computador.":"Não foi possível salvar aqui. Abra no navegador do computador.")}return}
+  try{const u=URL.createObjectURL(new Blob([data]));const a=document.createElement("a");a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast(`${filename} salvo`)}catch(e){toast("Não foi possível salvar o arquivo neste navegador")}}
+$("#bSave").onclick=()=>{if(!S.cur){toast("Abra um arquivo primeiro");return}const cs=csStatus();
+  const base=(S.name||"ecu.bin").replace(/\.[^.]+$/,""),ext=(S.name.match(/\.[^.]+$/)||[".bin"])[0];
+  const fname=`${base}_mod${ext}`;saveAs(`${base}_mod.zip`,zipStore(fname,S.cur));if(cs===false)setTimeout(()=>toast("Atenção: o checksum configurado está diferente. Corrija antes de gravar no carro."),2600)};
+$("#bPrj").onclick=()=>{if(!S.cur){toast("Abra um arquivo primeiro");return}const patches=[];for(let i=0;i<S.cur.length;i++)if(S.cur[i]!==S.orig[i])patches.push([i,S.orig[i],S.cur[i]]);
+  const prj={app:"remap-studio",v:1,fileName:S.name,size:S.cur.length,crcOriginal:crc32(S.orig),ficha:getFicha(),maps:S.maps.map(({id,...m})=>m),cs:S.cs,patches};
+  saveAs(`${(S.name||"projeto").replace(/\.[^.]+$/,"")}_projeto.json`,JSON.stringify(prj))};
+$("#bPrjOpen").onclick=()=>$("#fPrj").click();
+$("#fPrj").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;let p;try{p=JSON.parse(await f.text())}catch(_){toast("Arquivo de projeto inválido");return}
+  if(p.app!=="remap-studio"){toast("Este arquivo não é um projeto do Remap Studio");return}
+  if(p.ficha)setFicha(p.ficha);if(Array.isArray(p.maps)){S.maps=p.maps.filter(m=>m&&TYPES[m.type]).map(m=>({id:S.nextId++,...m}));S.sel=S.maps[0]?.id??null}
+  if(p.cs&&CSZ[p.cs.alg]){S.cs={...S.cs,...p.cs};csToForm()}
+  let msg=`Projeto aberto: ${S.maps.length} mapas`;
+  if(S.cur&&Array.isArray(p.patches)&&p.patches.length){if(S.cur.length!==p.size||crc32(S.orig)!==p.crcOriginal)msg+=". As alterações não foram aplicadas: o arquivo aberto não é o mesmo original do projeto.";
+    else{const patch=[];p.patches.forEach(([a,,n])=>{if(S.cur[a]!==n){patch.push([a,S.cur[a],n]);S.cur[a]=n}});if(patch.length){S.undo.push(patch);S.redo=[]}msg+=` e ${p.patches.length} bytes alterados aplicados`}}
+  else if(!S.cur&&p.patches?.length)msg+=". Abra o arquivo original da ECU e abra o projeto de novo para aplicar as alterações.";
+  rebuildMask();renderAll();toast(msg)};
+
+/* ---------- geral ---------- */
+function setView(v){S.view=v;document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
+  document.querySelectorAll("main > section.view").forEach(s=>s.hidden=s.id!=="v-"+v);renderView()}
+$("#tabs").onclick=e=>{const b=e.target.closest("button[data-v]");if(b)setView(b.dataset.v)};
+function renderView(){({map:renderMap,wave:drawWave,hex:renderHex,diff:renderDiff,cs:renderCs,ficha:()=>{}})[S.view]()}
+function renderStatus(){const el=$("#status");if(!S.cur){el.innerHTML="<span>Abra um arquivo .bin lido da central para começar.</span>";$("#fileInfo").textContent="Nenhum arquivo";return}
+  let bytes=0;for(let i=0;i<S.cur.length;i++)if(S.cur[i]!==S.orig[i])bytes++;const cs=csStatus();
+  $("#fileInfo").innerHTML=`<b>${esc(S.name)}</b> · ${S.cur.length.toLocaleString("pt-BR")} bytes`;
+  el.innerHTML=`<span>Alterados: <b>${bytes}</b> bytes</span><span>Mapas: <b>${S.maps.length}</b></span><span>Checksum: <b style="color:${cs==null?"var(--muted)":cs?"var(--ok)":"var(--chg)"}">${cs==null?"não configurado":cs?"correto":"diferente"}</b></span><span>Desfazer: ${S.undo.length}</span>`;
+  $("#bUndo").disabled=!S.undo.length;$("#bRedo").disabled=!S.redo.length}
+function refresh(){renderList();renderView();renderStatus()}
+function renderAll(){renderList();renderFound();renderView();renderStatus();renderSideFicha()}
+let toastT;function toast(t){const el=$("#toast");el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,3800)}
+document.addEventListener("keydown",e=>{const tag=(e.target.tagName||"").toLowerCase();if(tag==="input"||tag==="textarea"||tag==="select")return;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&!e.shiftKey){e.preventDefault();undo()}
+  else if((e.ctrlKey||e.metaKey)&&(e.key.toLowerCase()==="y"||(e.key.toLowerCase()==="z"&&e.shiftKey))){e.preventDefault();redo()}});
+let rT;window.addEventListener("resize",()=>{clearTimeout(rT);rT=setTimeout(renderView,120)});
+if(window.matchMedia)matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>renderView());
+new MutationObserver(()=>renderView()).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+
+loadDemo();
+</script>
