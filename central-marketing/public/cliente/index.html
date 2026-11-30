@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aprovação de posts</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/estilo.css">
+<style>
+  .post{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+  @media (max-width:700px){.post{grid-template-columns:1fr}}
+  .car{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.car>*{flex:0 0 100%;scroll-snap-align:start;aspect-ratio:1;object-fit:cover;width:100%}
+</style>
+</head>
+<body>
+<header class="top"><div class="in"><div class="logo" id="cab"><span>Aprovação de posts</span></div></div></header>
+<main id="c"><div class="card vazio">Carregando…</div></main>
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const [, , M, T] = location.pathname.split("/");
+const REDES = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", google: "Perfil Google", linkedin: "LinkedIn", youtube: "YouTube", whatsapp: "WhatsApp", x: "X" };
+const quando = (t) => new Date(t).toLocaleString("pt-BR", { weekday: "long", day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit" });
+const midia = (id) => `<img src="/api/img/${id}" onerror="this.outerHTML='<video src=&quot;/api/img/${id}&quot; controls playsinline></video>'">`;
+async function api(acao, extra = {}) {
+  const r = await fetch("/api/cliente", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ m: M, t: T, acao, ...extra }) });
+  const d = await r.json().catch(() => ({ erro: "Sem conexão. Tente de novo." }));
+  if (!r.ok) throw new Error(d.erro || "Erro");
+  return d;
+}
+function cartao(p, m) {
+  const st = p.aprovacao === "pendente" ? `<span class="tag t-pendente">Esperando sua aprovação</span>` : p.aprovacao === "alteracoes" ? `<span class="tag t-alteracoes">Você pediu alterações</span>` : p.aprovacao === "aprovado" ? `<span class="tag t-aprovado">Aprovado</span>` : "";
+  return `<div class="card" style="margin-bottom:14px" id="p-${p.id}"><div class="post">
+    <div class="prev">${p.midias.length ? `<div class="car">${p.midias.map(midia).join("")}</div>` : ""}${p.midias.length > 1 ? `<div class="small mut" style="padding:4px 10px">← arraste para ver as ${p.midias.length} imagens →</div>` : ""}</div>
+    <div><div class="row">${st}${p.status === "publicado" ? `<span class="tag t-publicado">Publicado</span>` : ""}</div>
+      <p class="small mut" style="margin:8px 0">📅 ${quando(p.quando)}<br>📱 ${p.redes.map((r) => REDES[r]).join(", ")}</p>
+      <div style="white-space:pre-wrap;word-break:break-word">${esc(p.legenda)}${p.hashtags ? `\n\n<span style="color:var(--pri)">${esc(p.hashtags)}</span>` : ""}</div>
+      ${p.comentarioCliente ? `<p class="small">💬 Seu comentário: <i>${esc(p.comentarioCliente)}</i></p>` : ""}
+      ${p.status !== "publicado" ? `<label>Comentário (obrigatório para pedir alteração)</label><textarea rows="3" data-com placeholder="Ex.: trocar o preço para R$ 49,90"></textarea>
+      <div class="row" style="margin-top:10px"><button class="ok" data-aprovar>✔ Aprovar</button><button data-alt>✏️ Pedir alteração</button></div>` : ""}
+    </div></div></div>`;
+}
+async function carregar() {
+  try {
+    const { marca, posts } = await api("ver");
+    document.title = "Aprovação — " + marca.nome;
+    $("#cab").innerHTML = `${marca.logo ? `<img src="${esc(marca.logo)}" style="height:30px;border-radius:7px">` : `<i style="background:${marca.cor}"></i>`}<span>${esc(marca.nome)}</span>`;
+    document.documentElement.style.setProperty("--pri", marca.cor);
+    const pend = posts.filter((p) => p.aprovacao === "pendente" && p.status !== "publicado");
+    const outros = posts.filter((p) => !pend.includes(p));
+    $("#c").innerHTML = `<h1>Olá! 👋</h1><p class="mut">${pend.length ? `Você tem <b>${pend.length}</b> post${pend.length > 1 ? "s" : ""} para aprovar. Confira e toque em <b>Aprovar</b> ou peça alteração.` : "Tudo aprovado por aqui. Obrigado! ✅"}</p>
+      ${pend.map((p) => cartao(p, marca)).join("")}
+      ${outros.length ? `<h2 style="margin-top:24px">Outros posts</h2>${outros.map((p) => cartao(p, marca)).join("")}` : ""}`;
+    posts.forEach((p) => {
+      const el = $("#p-" + p.id); if (!el) return;
+      const enviar = async (acao) => {
+        const comentario = $("[data-com]", el)?.value || "";
+        if (acao === "alteracoes" && !comentario.trim()) { $("[data-com]", el).focus(); alert("Escreva no comentário o que precisa mudar."); return; }
+        try { await api(acao, { id: p.id, comentario }); carregar(); } catch (e) { alert(e.message); }
+      };
+      $("[data-aprovar]", el) && ($("[data-aprovar]", el).onclick = () => enviar("aprovar"));
+      $("[data-alt]", el) && ($("[data-alt]", el).onclick = () => enviar("alteracoes"));
+    });
+  } catch (e) { $("#c").innerHTML = `<div class="card vazio">${esc(e.message)}</div>`; }
+}
+carregar();
+</script>
+</body>
+</html>

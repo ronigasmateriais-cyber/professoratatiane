@@ -1,0 +1,11 @@
+# Central de Marketing: painel de agência (marcas, calendário de posts, aprovação do cliente,
+# palavras-chave, anúncios e relatórios). Back-end em Netlify Functions + dados no Netlify Blobs.
+# A senha do painel fica na variável secreta ADMIN_CHAVE (configurada na Netlify, nunca no código).
+[build]
+  publish = "public"
+  functions = "netlify/functions"
+
+[[redirects]]
+  from = "/c/*"
+  to = "/cliente/index.html"
+  status = 200

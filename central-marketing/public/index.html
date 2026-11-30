@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Central de Marketing</title>
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+
+<!-- Entrada -->
+<div id="telaEntrar" class="oculto" style="min-height:100vh;display:grid;place-items:center;padding:16px">
+  <form id="fEntrar" class="card" style="width:100%;max-width:360px">
+    <div class="logo" style="margin-bottom:12px"><i></i> Central de Marketing</div>
+    <p class="mut small">Posts, calendário, aprovação do cliente, palavras-chave, anúncios e relatórios de todas as marcas num lugar só.</p>
+    <label>Senha do painel</label>
+    <input id="senha" type="password" autocomplete="current-password" required>
+    <button class="pri" style="width:100%;margin-top:14px;justify-content:center">Entrar</button>
+    <p id="eEntrar" class="bad small"></p>
+  </form>
+</div>
+
+<!-- App -->
+<div id="app" class="oculto">
+  <header class="top">
+    <div class="in">
+      <div class="logo"><i></i><span>Central de Marketing</span></div>
+      <span class="sp"></span>
+      <select id="marcaSel" class="marcaSel"></select>
+      <button class="pri" id="bNovoPost">+ Post</button>
+    </div>
+    <nav class="abas" id="abas">
+      <button data-aba="inicio" class="on">Início</button>
+      <button data-aba="calendario">Calendário</button>
+      <button data-aba="posts">Posts</button>
+      <button data-aba="aprovacoes">Aprovações</button>
+      <button data-aba="kws">Palavras-chave</button>
+      <button data-aba="anuncios">Anúncios</button>
+      <button data-aba="relatorio">Relatório</button>
+      <button data-aba="marcas">Marcas</button>
+    </nav>
+  </header>
+  <main id="conteudo"></main>
+</div>
+
+<!-- Editor de post -->
+<div id="mPost" class="modal oculto">
+  <div class="card">
+    <div class="row"><h2 id="mPostTit" style="margin:0">Novo post</h2><span class="sp"></span><button data-fechar>✕</button></div>
+    <div class="grid g2" style="margin-top:6px">
+      <div>
+        <label>Marca</label><select id="pMarca"></select>
+        <label>Título interno (só a agência vê)</label><input id="pTitulo" maxlength="100" placeholder="Ex.: Promoção de sexta">
+        <label>Redes</label><div id="pRedes" class="row"></div>
+        <label>Formato</label>
+        <select id="pFormato"><option value="imagem">Imagem</option><option value="carrossel">Carrossel</option><option value="video">Vídeo</option><option value="reels">Reels</option><option value="story">Story</option><option value="texto">Só texto</option></select>
+        <label>Legenda <span id="pConta" class="mut"></span></label>
+        <textarea id="pLegenda" maxlength="2200" rows="7"></textarea>
+        <div class="row small" style="margin-top:6px"><span class="mut">Modelos:</span>
+          <button type="button" class="sm" data-modelo="promo">Promoção</button>
+          <button type="button" class="sm" data-modelo="dica">Dica</button>
+          <button type="button" class="sm" data-modelo="produto">Produto</button>
+          <button type="button" class="sm" data-modelo="data">Data comemorativa</button>
+        </div>
+        <label>Hashtags</label><input id="pHash" placeholder="#suamarca #cidade">
+        <label>Imagens / vídeo (até 10, o primeiro é a capa)</label>
+        <div class="thumbs" id="pMidias"></div>
+        <div class="row" style="margin-top:6px"><label class="btn sm" style="margin:0;color:var(--tx)">📎 Enviar arquivos<input id="pArq" type="file" accept="image/*,video/mp4" multiple hidden></label><span id="pEnvio" class="mut small"></span></div>
+        <label>Data e hora de publicação (vazio = rascunho)</label>
+        <input id="pQuando" type="datetime-local">
+        <div id="pAvisoAprov" class="small mut" style="margin-top:6px"></div>
+      </div>
+      <div>
+        <label>Prévia</label>
+        <div class="prev" id="pPrev"></div>
+        <div id="pCliente" class="card small oculto" style="margin-top:10px"></div>
+        <details style="margin-top:10px"><summary class="small mut">Histórico</summary><div id="pHist" class="small mut"></div></details>
+      </div>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button class="bad" id="pApagar">Apagar</button>
+      <button id="pDuplicar">Duplicar</button>
+      <span class="sp"></span>
+      <button id="pPublicar" title="Copia a legenda, baixa a imagem e abre a rede">📤 Publicar agora</button>
+      <button id="pRascunho">Salvar rascunho</button>
+      <button class="pri" id="pAgendar">Agendar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal genérico -->
+<div id="mGen" class="modal oculto"><div class="card" style="max-width:620px" id="mGenC"></div></div>
+
+<script src="/app.js"></script>
+</body>
+</html>
