@@ -40,7 +40,16 @@ export default async (req: Request) => {
 
     // ---------- Marcas ----------
     case "marcas": {
-      const marcas = await listar<Marca>("marca/");
+      let marcas = await listar<Marca>("marca/");
+      if (!marcas.length) {
+        // Primeira vez: já deixa as lojas cadastradas
+        marcas = [
+          { nome: "Roni Materiais", setor: "material de construção", cor: "#e11d48", redes: ["instagram", "facebook", "google"] },
+          { nome: "Roni Gás", setor: "gás de cozinha", cor: "#2563eb", redes: ["instagram", "facebook", "google", "whatsapp"] },
+          { nome: "Tim Store", setor: "loja de celular", cor: "#1d4ed8", redes: ["instagram", "facebook", "google"] },
+        ].map((d) => montarMarca(d, null));
+        await Promise.all(marcas.map((m) => s.setJSON("marca/" + m.id, m)));
+      }
       const posts = await listar<Post>("post/");
       const agora = Date.now(), semana = agora + 7 * 864e5;
       const resumo = marcas.sort((a, c) => a.nome.localeCompare(c.nome)).map((m) => {

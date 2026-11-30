@@ -12,7 +12,7 @@ const PLAT = { google: "Google Ads", meta: "Meta (Face/Insta)", tiktok: "TikTok 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 let K = ls.get("cm_k") || "";
-let marcas = [], posts = [], aba = "inicio", marcaAtual = ls.get("cm_marca") || "";
+let marcas = [], posts = [], aba = "resultados", marcaAtual = ls.get("cm_marca") || "";
 let mesCal = new Date(); mesCal.setDate(1);
 
 /* ---------- utilidades ---------- */
@@ -61,8 +61,8 @@ async function iniciar() {
 async function recarregar() {
   const [a, b] = await Promise.all([api("marcas"), api("posts")]);
   marcas = a.marcas; posts = b.posts;
-  if (marcaAtual && !marcaDe(marcaAtual)) marcaAtual = "";
-  $("#marcaSel").innerHTML = `<option value="">Todas as marcas</option>` + marcas.map((m) => `<option value="${m.id}" ${m.id === marcaAtual ? "selected" : ""}>${esc(m.nome)}</option>`).join("");
+  if (!marcaDe(marcaAtual)) marcaAtual = marcas[0]?.id || "";
+  $("#marcaSel").innerHTML = marcas.map((m) => `<option value="${m.id}" ${m.id === marcaAtual ? "selected" : ""}>${esc(m.nome)}</option>`).join("");
 }
 $("#marcaSel").addEventListener("change", (e) => { marcaAtual = e.target.value; ls.set("cm_marca", marcaAtual); render(); });
 $("#abas").addEventListener("click", (e) => { const b = e.target.closest("[data-aba]"); if (!b) return; aba = b.dataset.aba; render(); });
@@ -71,7 +71,7 @@ $("#bNovoPost").addEventListener("click", () => abrirPost(null));
 function render() {
   $$("#abas button").forEach((b) => b.classList.toggle("on", b.dataset.aba === aba));
   const c = $("#conteudo");
-  ({ inicio, calendario, posts: listaPosts, aprovacoes, kws, anuncios, relatorio, marcas: telaMarcas })[aba](c);
+  ({ resultados, inicio, calendario, posts: listaPosts, aprovacoes, kws, anuncios, relatorio, marcas: telaMarcas })[aba](c);
 }
 const precisaMarca = (c, titulo) => {
   if (marcaAtual) return false;
@@ -79,6 +79,15 @@ const precisaMarca = (c, titulo) => {
   $$("[data-esc]", c).forEach((b) => b.onclick = () => { marcaAtual = b.dataset.esc; ls.set("cm_marca", marcaAtual); $("#marcaSel").value = marcaAtual; render(); });
   return true;
 };
+
+/* ---------- Resultados (tela principal) ---------- */
+function resultados(c) {
+  if (precisaMarca(c, "Resultados")) return;
+  c.innerHTML = `<div class="row"><span class="sp"></span><button id="bRel">📄 Relatório do mês / mandar no WhatsApp</button></div>
+    <div id="rA"></div><div id="rK" style="margin-top:28px"></div>`;
+  $("#bRel").onclick = () => { aba = "relatorio"; render(); };
+  anuncios($("#rA")); kws($("#rK"));
+}
 
 /* ---------- Início ---------- */
 function inicio(c) {
@@ -141,11 +150,17 @@ function calendario(c) {
       ${lista.map((p) => `<div class="p t-${p.aprovacao === "pendente" || p.aprovacao === "alteracoes" ? p.aprovacao : p.status}" style="--c:${marcaDe(p.marca)?.cor || "#2563eb"}" draggable="true" data-post="${p.marca}/${p.id}" title="${esc(p.titulo || p.legenda.slice(0, 60))}">${new Date(p.quando).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} ${esc(p.titulo || p.legenda.slice(0, 30))}</div>`).join("")}
     </div>`;
   }
-  c.innerHTML = `<div class="row"><h1 style="margin:0">Calendário</h1><span class="sp"></span>
+  const agora = Date.now();
+  const paraPublicar = postsDaMarca().filter((p) => p.status === "agendado" && p.quando && p.quando <= agora + 2 * 36e5 && p.aprovacao !== "pendente" && p.aprovacao !== "alteracoes").sort((a, b) => a.quando - b.quando);
+  const rascunhos = postsDaMarca().filter((p) => p.status === "rascunho");
+  c.innerHTML = `${paraPublicar.length ? `<div class="card" style="margin-bottom:14px;border-left:5px solid var(--bad)"><h2>📤 Hora de publicar</h2>${paraPublicar.map(linhaPost).join("")}</div>` : ""}
+    ${rascunhos.length ? `<details class="card" style="margin-bottom:14px"><summary><b>📝 Rascunhos (${rascunhos.length})</b></summary>${rascunhos.map(linhaPost).join("")}</details>` : ""}
+    <div class="row"><h1 style="margin:0">Posts</h1><span class="sp"></span>
     <button id="cAnt">‹</button><b style="min-width:150px;text-align:center">${MESES[mes]} ${ano}</b><button id="cProx">›</button><button id="cHoje">Hoje</button></div>
-    <p class="mut small">Clique num dia para criar um post. Arraste um post para outro dia para mudar a data.</p>
+    <p class="mut small">Toque num dia para criar um post. No dia, ele aparece em “Hora de publicar”.</p>
     <div class="cal">${["dom", "seg", "ter", "qua", "qui", "sex", "sáb"].map((x) => `<div class="dn">${x}</div>`).join("")}${dias}</div>
-    <div class="row small" style="margin-top:10px"><span class="tag t-agendado">Agendado</span><span class="tag t-pendente">Aguardando cliente</span><span class="tag t-alteracoes">Alterações</span><span class="tag t-publicado">Publicado</span></div>`;
+    <div class="row small" style="margin-top:10px"><span class="tag t-agendado">Agendado</span><span class="tag t-publicado">Publicado</span></div>`;
+  ligarLinhas(c);
   $("#cAnt").onclick = () => { mesCal.setMonth(mesCal.getMonth() - 1); render(); };
   $("#cProx").onclick = () => { mesCal.setMonth(mesCal.getMonth() + 1); render(); };
   $("#cHoje").onclick = () => { mesCal = new Date(); mesCal.setDate(1); render(); };
@@ -218,14 +233,14 @@ function sparkline(pos) {
 }
 async function kws(c) {
   if (precisaMarca(c, "Palavras-chave")) return;
-  c.innerHTML = `<h1>Palavras-chave no Google</h1><div class="card vazio">Carregando…</div>`;
+  c.innerHTML = `<h1>🔎 Posição no Google</h1><div class="card vazio">Carregando…</div>`;
   const { kws: lista } = await api("kws", { marca: marcaAtual });
   lista.sort((a, b) => (a.posicoes.at(-1)?.p || 999) - (b.posicoes.at(-1)?.p || 999));
   const top3 = lista.filter((k) => k.posicoes.at(-1)?.p <= 3).length, top10 = lista.filter((k) => k.posicoes.at(-1)?.p <= 10).length;
   const m = marcaDe(marcaAtual);
-  c.innerHTML = `<h1>Palavras-chave no Google</h1>
-  <p class="mut small">Acompanhe em que posição o site da marca aparece no Google. Para ver a posição: pesquise o termo no Google (aba anônima, na cidade do cliente) ou veja no Search Console, e anote aqui. O sistema guarda o histórico e mostra se subiu ou caiu.</p>
-  <div class="grid g4"><div class="card kpi"><div class="v">${lista.length}</div><div class="l">acompanhadas</div></div><div class="card kpi"><div class="v" style="color:var(--ok)">${top3}</div><div class="l">no top 3</div></div><div class="card kpi"><div class="v">${top10}</div><div class="l">na 1ª página</div></div></div>
+  c.innerHTML = `<h1>🔎 Posição no Google</h1>
+  <p class="mut small">Em que lugar sua loja aparece quando alguém pesquisa no Google.</p>
+  
   <div class="card" style="margin-top:14px"><div class="tabela"><table><thead><tr><th>Palavra-chave</th><th>Posição</th><th>Variação</th><th>Melhor</th><th>Busca/mês</th><th>Evolução</th><th>Anotar hoje</th><th></th></tr></thead><tbody>
   ${lista.map((k) => {
     const a = k.posicoes.at(-1)?.p, b = k.posicoes.at(-2)?.p, melhor = k.posicoes.length ? Math.min(...k.posicoes.map((x) => x.p)) : null;
@@ -269,11 +284,11 @@ async function anuncios(c) {
   const desde = desdeDe(periodo);
   const t = somar(camps.flatMap((x) => x.lancamentos), desde);
   const kpi = (v, l) => `<div class="card kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
-  c.innerHTML = `<div class="row"><h1 style="margin:0">Anúncios</h1><span class="sp"></span>
+  c.innerHTML = `<div class="row"><h1 style="margin:0">💰 Anúncios</h1><span class="sp"></span>
     <select id="aPer" style="width:auto"><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="0">Tudo</option></select>
     <button class="pri" id="aNova">+ Campanha</button></div>
-  <p class="mut small">Cadastre as campanhas do Google Ads, Meta e TikTok e anote os resultados (copie do gerenciador de anúncios). O sistema calcula custo por clique, custo por resultado e retorno.</p>
-  <div class="grid g4">${kpi(brl(t.gasto), "Investido")}${kpi(int(t.impressoes), "Impressões")}${kpi(int(t.cliques), "Cliques")}${kpi(pct(t.cliques / t.impressoes), "CTR")}${kpi(brl(t.gasto / t.cliques || 0), "Custo por clique")}${kpi(int(t.conversoes), "Conversões / leads")}${kpi(brl(t.gasto / t.conversoes || 0), "Custo por conversão")}${kpi(t.receita ? (t.receita / t.gasto || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + "x" : "—", "Retorno (ROAS)")}</div>
+  <p class="mut small">Quanto gastou e quantos clientes vieram.</p>
+  <div class="grid g4" style="grid-template-columns:repeat(2,1fr)">${kpi(brl(t.gasto), "Investido")}${kpi(int(t.conversoes), "Clientes que chamaram")}${kpi(brl(t.gasto / t.conversoes || 0), "Custo por cliente")}${kpi(int(t.cliques), "Cliques")}</div>
   <div class="card" style="margin-top:14px">${grafico(camps, periodo)}</div>
   <div class="card" style="margin-top:14px"><div class="tabela"><table><thead><tr><th>Campanha</th><th>Status</th><th>Orç./dia</th><th>Investido</th><th>Cliques</th><th>CPC</th><th>Conv.</th><th>Custo/conv.</th><th></th></tr></thead><tbody>
   ${camps.map((x) => { const s = somar(x.lancamentos, desde); return `<tr><td><b>${esc(x.nome)}</b><div class="small mut">${PLAT[x.plataforma]}${x.objetivo ? " · " + esc(x.objetivo) : ""}</div></td>
@@ -350,7 +365,7 @@ async function relatorio(c) {
 
 /* ---------- Marcas ---------- */
 function telaMarcas(c) {
-  c.innerHTML = `<div class="row"><h1 style="margin:0">Marcas</h1><span class="sp"></span><button id="bBackup">⬇️ Cópia de segurança</button><button class="pri" id="bNovaMarca">+ Marca</button></div>
+  c.innerHTML = `<div class="row"><h1 style="margin:0">Lojas</h1><span class="sp"></span><button id="bBackup">⬇️ Cópia de segurança</button><button class="pri" id="bNovaMarca">+ Loja</button></div>
   <div class="grid g2" style="margin-top:12px">${marcas.map((m) => `<div class="card" style="border-left:5px solid ${m.cor}">
     <div class="row">${m.logo ? `<img src="${esc(m.logo)}" style="width:40px;height:40px;border-radius:8px;object-fit:cover">` : `<div class="prev"><div class="av" style="background:${m.cor}">${iniciais(m.nome)}</div></div>`}
     <div style="flex:1"><b>${esc(m.nome)}</b><div class="small mut">${esc(m.setor)}${m.cidade ? " · " + esc(m.cidade) : ""}</div></div><button class="sm" data-ed="${m.id}">Editar</button></div>
@@ -365,8 +380,7 @@ function editarMarca(m) {
   <div class="grid g2"><div><label>Nome da marca</label><input id="mNome" value="${esc(m?.nome)}"></div><div><label>Ramo / setor</label><input id="mSetor" value="${esc(m?.setor)}" placeholder="Ex.: material de construção"></div>
   <div><label>Cidade</label><input id="mCid" value="${esc(m?.cidade)}"></div><div><label>Site</label><input id="mSite" value="${esc(m?.site)}" placeholder="https://"></div>
   <div><label>Cor da marca</label><input id="mCor" type="color" value="${m?.cor || "#2563eb"}" style="height:42px"></div><div><label>Link do logo (imagem)</label><input id="mLogo" value="${esc(m?.logo)}" placeholder="https://… ou envie abaixo"><input id="mLogoArq" type="file" accept="image/*" style="margin-top:4px;font-size:12px"></div></div>
-  <label>Tom de voz</label><input id="mTom" value="${esc(m?.tom)}" placeholder="Ex.: próximo, alegre, direto, sem gírias">
-  <label>Público</label><input id="mPub" value="${esc(m?.publico)}" placeholder="Ex.: pedreiros e donos de casa da região">
+  <input id="mTom" type="hidden" value="${esc(m?.tom)}"><input id="mPub" type="hidden" value="${esc(m?.publico)}">
   <label>Redes que a marca usa</label><div class="row" id="mRedes">${Object.entries(REDES).map(([k, v]) => `<label style="margin:0;color:var(--tx)"><input type="checkbox" value="${k}" ${m?.redes.includes(k) ? "checked" : ""}> ${v[0]}</label>`).join("")}</div>
   <h3 style="margin-top:16px">Cliente</h3>
   <div class="grid g2"><div><label>Nome do contato</label><input id="mCont" value="${esc(m?.contato)}"></div><div><label>WhatsApp do cliente (com DDD)</label><input id="mZap" value="${esc(m?.whatsapp)}" inputmode="tel"></div><div><label>E-mail</label><input id="mMail" value="${esc(m?.email)}"></div></div>
