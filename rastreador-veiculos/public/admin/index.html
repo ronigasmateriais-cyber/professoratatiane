@@ -86,6 +86,7 @@ function telaClientes() {
     '<div class="cartao"><b>' + ativos.length + '</b><small>clientes ativos</small></div>' +
     '<div class="cartao"><b>' + D.veiculos.length + '</b><small>veículos (' + online + ' com sinal)</small></div>' +
     '<div class="cartao"><b style="color:' + (atras.length ? "var(--verm)" : "inherit") + '">' + atras.length + '</b><small>mensalidades vencidas</small></div></div>' +
+    '<div class="linha"><button class="btn sec" onclick="copiar(location.origin + \'/\')">📋 Copiar link do site</button><button class="btn sec" onclick="copiar(location.origin + \'/entrar/\')">📋 Copiar link de entrada do cliente</button></div>' +
     '<div class="linha busca"><input id="busca" placeholder="🔎 Procurar cliente, placa ou telefone" value="' + esc(filtro) + '"><button class="btn" style="flex:none" onclick="formCliente()">+ Novo cliente</button></div><div id="lista"></div>';
   main.innerHTML = h;
   var b = document.getElementById("busca");
@@ -143,9 +144,18 @@ function formCliente(id) {
       .catch(function (e) { aviso(e.message); b.disabled = false; });
   };
 }
+function copiar(txt) {
+  function velho() {
+    var t = document.createElement("textarea"); t.value = txt; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+    document.body.appendChild(t); t.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (e) {} document.body.removeChild(t);
+    if (ok) aviso("Copiado ✔"); else prompt("Copie o texto:", txt);
+  }
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(function () { aviso("Copiado ✔"); }, velho); else velho();
+}
 function acesso(c, senha) {
   var msg = "Olá, " + c.nome.split(" ")[0] + "! Seu rastreamento está ativo 🚗📍\n\nPara ver seu veículo, acesse:\n" + location.origin + "/entrar/\n\nWhatsApp: " + c.fone + "\nSenha: " + senha + "\n\nDica: depois de entrar, toque em ☰ e em \"Colocar na tela do celular\".";
-  modal('<h3>✔ Acesso de ' + esc(c.nome) + '</h3><p>Login: <b>' + esc(c.fone) + "</b><br>Senha: <b>" + esc(senha) + '</b></p><p class="fraco">Anote ou mande agora: a senha não aparece de novo (dá para gerar outra depois).</p><a class="btn zap" style="width:100%" target="_blank" href="' + linkZap(c.fone, msg) + '">💬 Mandar acesso no WhatsApp</a>');
+  modal('<h3>✔ Acesso de ' + esc(c.nome) + '</h3><p>Login: <b>' + esc(c.fone) + "</b><br>Senha: <b>" + esc(senha) + '</b></p><p class="fraco">Anote ou mande agora: a senha não aparece de novo (dá para gerar outra depois).</p><a class="btn zap" style="width:100%" target="_blank" href="' + linkZap(c.fone, msg) + '">💬 Mandar acesso no WhatsApp</a><button class="btn sec" style="width:100%;margin-top:8px" id="bCopAcesso">📋 Copiar acesso</button>');
+  document.getElementById("bCopAcesso").onclick = function () { copiar(msg); };
 }
 function novaSenha(id) {
   var c = cliente(id);
