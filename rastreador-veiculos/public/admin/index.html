@@ -153,7 +153,7 @@ function copiar(txt) {
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(function () { aviso("Copiado ✔"); }, velho); else velho();
 }
 function acesso(c, senha) {
-  var msg = "Olá, " + c.nome.split(" ")[0] + "! Seu rastreamento está ativo 🚗📍\n\nPara ver seu veículo, acesse:\n" + location.origin + "/entrar/\n\nWhatsApp: " + c.fone + "\nSenha: " + senha + "\n\nDica: depois de entrar, toque em ☰ e em \"Colocar na tela do celular\".";
+  var msg = "Olá, " + c.nome.split(" ")[0] + "! Seu rastreamento está ativo 🚗📍\n\nPara ver seu veículo, acesse:\n" + location.origin + "/entrar/\n\nWhatsApp: " + c.fone + "\nSenha: " + senha + "\n\nDica: depois de entrar, toque em ☰ e em \"Instalar o aplicativo\".";
   modal('<h3>✔ Acesso de ' + esc(c.nome) + '</h3><p>Login: <b>' + esc(c.fone) + "</b><br>Senha: <b>" + esc(senha) + '</b></p><p class="fraco">Anote ou mande agora: a senha não aparece de novo (dá para gerar outra depois).</p><a class="btn zap" style="width:100%" target="_blank" href="' + linkZap(c.fone, msg) + '">💬 Mandar acesso no WhatsApp</a><button class="btn sec" style="width:100%;margin-top:8px" id="bCopAcesso">📋 Copiar acesso</button>');
   document.getElementById("bCopAcesso").onclick = function () { copiar(msg); };
 }

@@ -260,7 +260,7 @@ function checarAlertas() {
 function menu() {
   modal("<h3>" + esc(dados ? dados.nome : "Minha conta") + "</h3>" + (dados ? '<p class="fraco">Mensalidade paga até ' + dataBR(dados.pagoAte) + "</p>" : "") +
     '<div style="display:grid;gap:8px">' + (dados && dados.whatsapp ? '<a class="btn zap" href="' + linkZap(dados.whatsapp, "Olá! Sou " + dados.nome + ", cliente do rastreamento.") + '">💬 Falar com o suporte</a>' : "") +
-    '<button class="btn sec" onclick="trocarSenha()">Trocar minha senha</button><button class="btn sec" onclick="instalar()">📲 Colocar na tela do celular</button><button class="btn perigo" onclick="sair()">Sair</button></div>');
+    '<button class="btn sec" onclick="trocarSenha()">Trocar minha senha</button><button class="btn sec" onclick="instalar()">📲 Instalar o aplicativo</button><button class="btn perigo" onclick="sair()">Sair</button></div>');
 }
 function trocarSenha() {
   var a = prompt("Senha atual:"); if (a == null) return;
