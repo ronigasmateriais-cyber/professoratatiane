@@ -8,6 +8,11 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="/icone-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/admin/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rastreamento">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="/comum.css">
 <style>
@@ -37,7 +42,7 @@ pre{white-space:pre-wrap;background:#0f2038;color:#d1fae5;padding:12px;border-ra
 </head>
 <body>
 <header>
-  <div class="t"><img src="/icone-192.png" alt=""><b id="emp">Painel do dono</b><button class="btn peq sec" onclick="sair()">Sair</button></div>
+  <div class="t"><img src="/icone-192.png" alt=""><b id="emp">Painel do dono</b><button class="btn peq oculto" id="bInstalar" onclick="instalar()">📲 Instalar aplicativo</button><button class="btn peq sec" onclick="sair()">Sair</button></div>
   <nav id="nav">
     <button data-t="clientes" class="on">Clientes</button>
     <button data-t="mapa">Mapa geral</button>
@@ -262,6 +267,16 @@ function sair() { api("sair").finally(function () { salvarTk(""); location.href 
 
 carregar();
 setInterval(function () { if (!document.hidden && !document.getElementById("modal") && (aba === "clientes" || aba === "novos")) carregar(); }, 30000);
+var pedidoInstalar = null;
+var jaApp = matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches || navigator.standalone;
+if (!jaApp) document.getElementById("bInstalar").classList.remove("oculto");
+window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); pedidoInstalar = e; });
+window.addEventListener("appinstalled", function () { document.getElementById("bInstalar").classList.add("oculto"); aviso("Aplicativo instalado ✔ Abra pelo ícone Rastreamento na tela do celular."); });
+function instalar() {
+  if (pedidoInstalar) { pedidoInstalar.prompt(); pedidoInstalar = null; return; }
+  alert(/iPhone|iPad/.test(navigator.userAgent) ? "No iPhone (Safari): toque em Compartilhar (quadrado com seta) e depois em \"Adicionar à Tela de Início\"." : "No Chrome: toque no menu ⋮ (três pontinhos) e depois em \"Instalar app\" ou \"Adicionar à tela inicial\".");
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(function () {});
 </script>
 </body>
 </html>

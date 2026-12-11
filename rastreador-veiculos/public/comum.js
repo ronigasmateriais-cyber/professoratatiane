@@ -10,7 +10,7 @@ function api(acao, dados) {
   return fetch("/api", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) })
     .then(function (r) {
       return r.json().catch(function () { return { erro: "Falha no servidor." }; }).then(function (j) {
-        if (r.status === 401 && acao !== "entrar") { salvarTk(""); location.href = "/entrar/"; }
+        if (r.status === 401 && acao !== "entrar") { salvarTk(""); location.href = location.pathname.indexOf("/admin") === 0 ? "/entrar/#dono" : "/entrar/"; }
         if (!r.ok || j.erro) throw new Error(j.erro || "Erro " + r.status);
         return j;
       });

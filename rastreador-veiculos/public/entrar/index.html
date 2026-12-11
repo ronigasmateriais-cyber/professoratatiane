@@ -7,7 +7,11 @@
 <meta name="theme-color" content="#0f2038">
 <link rel="icon" href="/icone-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="manifest" href="/painel/manifest.webmanifest">
+<link rel="manifest" id="manifesto" href="/painel/manifest.webmanifest">
+<script>if (location.hash === "#dono") document.getElementById("manifesto").href = "/admin/manifest.webmanifest";</script>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rastreamento">
 <link rel="stylesheet" href="/comum.css">
 <style>
 body{min-height:100vh;display:grid;place-items:center;background:linear-gradient(160deg,#0f2038,#173a63);padding:16px}
@@ -45,6 +49,7 @@ function modo() {
   document.getElementById("troca").textContent = dono ? "Sou cliente" : "Sou o dono do sistema";
 }
 modo();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(function () {});
 document.getElementById("troca").onclick = function (e) { e.preventDefault(); dono = !dono; modo(); };
 function entrar(dados, btn) {
   btn.disabled = true;
